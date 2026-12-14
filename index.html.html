@@ -1,0 +1,2346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TC-CIP-01 (PanelView Plus 7) · OI-38 Caucagua — HMI SCADA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: light;
+      --hmi-canvas: #CBD2D9;
+      --hmi-canvas-soft: #DCE1E7;
+      --hmi-surface: #E6EBEF;
+      --hmi-dark-card: #1E293B;
+      --hmi-dark-card-alt: #273549;
+      --hmi-border: #8A99A8;
+      --hmi-steel: #64748B;
+      --hmi-flow: #0284C7;
+      --hmi-permeate: #0EA5E9;
+      --hmi-acid: #D97706;
+      --hmi-alkaline: #2563EB;
+      --hmi-alarm: #C81E1E;
+      --hmi-healthy: #059669;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: var(--hmi-canvas);
+      color: #0F172A;
+    }
+
+    .font-hmi-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scada-bevel-panel {
+      background: linear-gradient(180deg, #EBF0F4 0%, #DCE2E8 100%);
+      border: 1px solid #8D9BA9;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .scada-dark-box {
+      background: linear-gradient(180deg, #253347 0%, #1B2534 100%);
+      border: 1px solid #475569;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 4px rgba(15, 23, 42, 0.16);
+    }
+
+    .scada-readout-well {
+      background: #141C27;
+      border: 1px solid #475569;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    .scada-nav-btn {
+      background: linear-gradient(180deg, #3B4B61 0%, #263345 100%);
+      border: 1px solid #64748B;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.25);
+      transition: all 140ms ease;
+    }
+
+    .scada-nav-btn:hover {
+      background: linear-gradient(180deg, #475A74 0%, #2F3F54 100%);
+    }
+
+    .scada-nav-btn.is-active {
+      background: linear-gradient(180deg, #0369A1 0%, #075985 100%);
+      border-color: #38BDF8;
+      box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.35), 0 0 0 1px rgba(2, 132, 199, 0.35);
+    }
+
+    .phase-op-btn {
+      transition: all 140ms ease;
+    }
+
+    .phase-op-btn.is-active-phase {
+      background: linear-gradient(180deg, #0284C7 0%, #0369A1 100%);
+      border-color: #38BDF8;
+      color: #FFFFFF;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    .phase-op-btn.is-completed-phase {
+      background: #132A24;
+      border-color: #059669;
+      color: #A7F3D0;
+    }
+
+    .phase-op-btn.is-pending-phase {
+      background: #1A2433;
+      border-color: #334155;
+      color: #CBD5E1;
+    }
+
+    @keyframes pipeFlowAnim {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+
+    .pipe-flow-active {
+      stroke-dasharray: 8 4;
+      animation: pipeFlowAnim 1.1s linear infinite;
+    }
+
+    .pipe-flow-slow {
+      stroke-dasharray: 8 4;
+      animation: pipeFlowAnim 2.2s linear infinite;
+    }
+
+    @keyframes alarmStripFlash {
+      0%, 100% {
+        background-color: #B91C1C;
+      }
+      50% {
+        background-color: #991B1B;
+      }
+    }
+
+    .alarm-active-strip {
+      animation: alarmStripFlash 1.4s ease-in-out infinite;
+    }
+
+    .valve-node {
+      cursor: pointer;
+    }
+
+    .valve-node:hover rect,
+    .valve-node:hover polygon {
+      filter: brightness(1.18);
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #CBD2D9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #7C8B9B;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #5B6A7A;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col select-none">
+  <!-- TOP ALARM BANNER BAR (SCADA / FactoryTalk View Inspired) -->
+  <header class="sticky top-0 z-40 shadow-md">
+    <div id="top-alarm-bar" class="bg-slate-800 text-white border-b border-slate-950 transition-colors">
+      <div class="max-w-[1680px] mx-auto px-2 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <!-- Left: PanelView Badge + Active Alarm / Status Strip -->
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <div class="px-2.5 py-1 rounded bg-slate-900 border border-slate-600 text-left shrink-0">
+            <div class="text-[9px] font-hmi-mono uppercase tracking-wider text-sky-400 leading-none">PANELVIEW PLUS 7</div>
+            <div class="text-xs font-bold font-hmi-mono text-white leading-tight mt-0.5">TC-CIP-01</div>
+          </div>
+
+          <div id="alarm-banner-box" class="flex-1 min-w-0 px-3 py-1 rounded border bg-slate-900/90 border-slate-600 flex items-center justify-between gap-2 font-hmi-mono text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="alarm-banner-badge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-700 text-emerald-100 shrink-0">
+                NORMAL
+              </span>
+              <span id="alarm-banner-timestamp" class="text-[11px] text-slate-300 shrink-0">
+                11/12/2026 13:55:00
+              </span>
+              <span id="alarm-banner-text" class="truncate font-semibold text-slate-100">
+                Sistema listo en modo automatico · Sin alarmas activas
+              </span>
+            </div>
+            <button id="btn-banner-ack" type="button" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 hover:bg-slate-600 text-slate-100 border border-slate-500 shrink-0 cursor-pointer transition">
+              RECONOCER (ACK)
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: ISA-18.2 Alarm Summary Counters + Plant / Operator Info -->
+        <div class="flex items-center gap-2.5 shrink-0 font-hmi-mono text-[11px]">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700" title="Alarmas criticas / activas">
+            <span id="cnt-crit-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+            <span class="text-slate-400">CRIT:</span>
+            <strong id="cnt-crit-val" class="text-white">0</strong>
+          </div>
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700" title="Advertencias / disparo dP">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <span class="text-slate-400">ADV:</span>
+            <strong id="cnt-warn-val" class="text-amber-300">1</strong>
+          </div>
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700" title="Reconocidas">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span class="text-slate-400">ACK:</span>
+            <strong id="cnt-ack-val" class="text-emerald-300">0</strong>
+          </div>
+
+          <div class="hidden md:block text-right px-2.5 py-0.5 rounded bg-slate-900/90 border border-slate-700 leading-tight">
+            <div class="text-[10px] font-bold text-slate-200">PEPSI-COLA · PLANTA CAUCAGUA</div>
+            <div class="text-[9.5px] text-sky-300">UNIDAD OI-38 · OP_CIP_01</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOOLBAR & NAVIGATION STRIP -->
+    <div class="bg-slate-700 text-slate-100 border-b border-slate-900">
+      <div class="max-w-[1680px] mx-auto px-2 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <!-- View Switcher Tabs -->
+        <nav aria-label="Vistas del HMI" class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-view="mimic" class="hmi-view-btn scada-nav-btn is-active px-3 py-1.5 rounded text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+            <span>Mimica / Proceso</span>
+          </button>
+
+          <button type="button" data-view="sequence" class="hmi-view-btn scada-nav-btn px-3 py-1.5 rounded text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <span>Secuencia y Enclavamientos</span>
+          </button>
+
+          <button type="button" data-view="alarms" class="hmi-view-btn scada-nav-btn px-3 py-1.5 rounded text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <span>Alarmas y Diagnostico</span>
+          </button>
+
+          <button type="button" data-view="report" class="hmi-view-btn scada-nav-btn px-3 py-1.5 rounded text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Reporte de Ciclo</span>
+          </button>
+        </nav>
+
+        <!-- Playback, Phase Duration & Scan Controls -->
+        <div class="flex items-center gap-1.5 flex-wrap font-hmi-mono text-xs">
+          <button id="btn-scan-prev" type="button" class="scada-nav-btn px-2.5 py-1 rounded text-xs font-semibold cursor-pointer" title="Escaneo anterior">
+            ◄ Ant.
+          </button>
+          <button id="btn-scan-play" type="button" class="scada-nav-btn px-3 py-1 rounded text-xs font-bold text-sky-200 cursor-pointer flex items-center gap-1">
+            <span id="scan-play-icon">▶</span>
+            <span id="scan-play-label">Auto Ciclo</span>
+          </button>
+          <button id="btn-scan-next" type="button" class="scada-nav-btn px-2.5 py-1 rounded text-xs font-semibold cursor-pointer" title="Escaneo siguiente">
+            Sig. ►
+          </button>
+
+          <!-- Phase Duration Selector -->
+          <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-500 text-slate-200">
+            <span class="text-[10px] text-amber-300 uppercase">Duracion Fase:</span>
+            <select id="sel-phase-duration" class="bg-slate-800 text-white font-hmi-mono text-xs rounded px-1.5 py-0.5 border border-slate-600 cursor-pointer">
+              <option value="2500">2.5 s (Rapido)</option>
+              <option value="4500" selected>4.5 s (Observacion)</option>
+              <option value="7000">7.0 s (Detallado)</option>
+              <option value="10000">10.0 s (Didactico)</option>
+            </select>
+          </label>
+
+          <div class="px-2.5 py-1 rounded bg-slate-900 border border-slate-500 text-sky-300 font-bold">
+            <span id="toolbar-scan-readout">ESCANEO #01 / #12</span>
+          </div>
+
+          <button id="btn-export-json" type="button" class="scada-nav-btn px-2.5 py-1 rounded text-xs font-semibold text-emerald-200 cursor-pointer">
+            Exportar JSON
+          </button>
+          <button id="btn-reset-hmi" type="button" class="scada-nav-btn px-2.5 py-1 rounded text-xs font-semibold text-slate-200 cursor-pointer">
+            Reiniciar
+          </button>
+        </div>
+      </div>
+
+      <!-- 12-Scan Selector Strip -->
+      <div class="bg-slate-800/95 border-t border-slate-900/80">
+        <div class="max-w-[1680px] mx-auto px-2 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+          <span class="text-[10px] font-hmi-mono uppercase tracking-wider text-slate-400 shrink-0 mr-1">Escaneos:</span>
+          <div id="scan-strip-buttons" class="flex items-center gap-1 shrink-0"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto px-2 sm:px-4 py-3 space-y-3">
+    <!-- Active Phase, Progress Bar & Quick Readout Strip -->
+    <section class="scada-bevel-panel rounded-lg p-2.5 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="scada-dark-box px-3 py-1.5 rounded">
+            <div class="text-[9.5px] font-hmi-mono uppercase text-slate-400">FASE ACTIVA</div>
+            <div id="hdr-phase-name" class="text-xs sm:text-sm font-bold font-hmi-mono text-sky-300">
+              0 - REPOSO / LISTO
+            </div>
+          </div>
+
+          <div class="hidden sm:flex items-center gap-2 font-hmi-mono text-xs">
+            <span id="hdr-perm-pill" class="px-2.5 py-1 rounded border font-bold bg-emerald-950 text-emerald-300 border-emerald-700">
+              PERMISIVOS: SI
+            </span>
+            <span id="hdr-dp-pill" class="px-2.5 py-1 rounded border font-bold bg-amber-950/90 text-amber-300 border-amber-700">
+              DISPARO ΔP: SI (14.0%)
+            </span>
+            <span id="hdr-neut-pill" class="px-2.5 py-1 rounded border font-bold bg-slate-800 text-slate-300 border-slate-600">
+              NEUT PTAR: NO
+            </span>
+          </div>
+        </div>
+
+        <!-- Digital Tank / Process Wells -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 font-hmi-mono w-full lg:w-auto">
+          <div class="scada-readout-well rounded px-2.5 py-1 text-center">
+            <div class="text-[9px] text-amber-300 uppercase">TQ-CIP-01 Nivel</div>
+            <div class="text-xs font-bold text-white"><span id="well-vol">0</span> <span class="text-[10px] text-slate-400">/ 800 L</span></div>
+          </div>
+          <div class="scada-readout-well rounded px-2.5 py-1 text-center">
+            <div class="text-[9px] text-sky-300 uppercase">AIT-CIP-01 pH</div>
+            <div class="text-xs font-bold text-white"><span id="well-ph">7.0</span> <span class="text-[10px] text-slate-400">SP 10.5</span></div>
+          </div>
+          <div class="scada-readout-well rounded px-2.5 py-1 text-center">
+            <div class="text-[9px] text-sky-300 uppercase">TT-CIP-01 Temp</div>
+            <div class="text-xs font-bold text-white"><span id="well-temp">24.0</span> <span class="text-[10px] text-slate-400">°C (Lim 35)</span></div>
+          </div>
+          <div class="scada-readout-well rounded px-2.5 py-1 text-center">
+            <div class="text-[9px] text-amber-300 uppercase">AIT-CIP-02 Cond</div>
+            <div class="text-xs font-bold text-white"><span id="well-cond">60</span> <span class="text-[10px] text-slate-400">µS/cm</span></div>
+          </div>
+          <div class="scada-readout-well rounded px-2.5 py-1 text-center col-span-2 sm:col-span-1">
+            <div class="text-[9px] text-sky-300 uppercase">VF-CIP-01 VFD</div>
+            <div class="text-xs font-bold text-sky-300"><span id="well-vfd">0</span><span class="text-[10px] text-slate-400">% · <span id="well-flow">0.0</span> m³/h</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase Dwell Progress Bar + Subprocess Detail -->
+      <div class="bg-slate-900/95 text-slate-100 rounded border border-slate-700 px-3 py-2 font-hmi-mono">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-1.5">
+          <div class="flex items-center gap-2">
+            <span class="text-sky-300 font-bold" id="phase-sub-title">SUBPROCESO: En espera de inicio de secuencia</span>
+            <span class="text-slate-400 hidden md:inline" id="phase-sub-desc">· Verifica permisivos OI-38 detenida, XV-OI38-01/02 cerradas y nivel sin LSL.</span>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="text-amber-300" id="phase-dwell-timer">Permanencia: 0.0 s / 4.5 s</span>
+            <span class="text-emerald-300 font-bold" id="phase-dwell-pct">0%</span>
+          </div>
+        </div>
+        <div class="w-full h-2.5 rounded bg-slate-800 overflow-hidden border border-slate-600">
+          <div id="phase-dwell-bar" class="h-full bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Direct Phase Operation Buttons (Synchronized 1:1 with Active Phase) -->
+      <div class="scada-dark-box rounded p-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5 px-1">
+          <span class="text-[10px] font-hmi-mono uppercase tracking-wider text-sky-300 font-bold">
+            BOTONES DE OPERACION POR FASE (SINCRONIZADOS CON FASE ACTIVA)
+          </span>
+          <span class="text-[10px] font-hmi-mono text-slate-400">
+            Al pulsar un boton de fase o avanzar el ciclo, la fase activa, valvulas, bombas y subproceso cambian en conjunto
+          </span>
+        </div>
+        <div id="phase-operation-buttons" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-1.5 font-hmi-mono text-[11px]"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: MIMIC / PROCESS                                              -->
+    <!-- ===================================================================== -->
+    <section id="view-mimic" class="hmi-view-panel grid grid-cols-1 xl:grid-cols-12 gap-3">
+      <!-- Left/Center: Main Process Mimic (8 cols) -->
+      <div class="xl:col-span-8 flex flex-col gap-3 min-w-0">
+        <div class="scada-bevel-panel rounded-lg p-2.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div>
+              <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide flex items-center gap-2">
+                <span>Mimica de Proceso CIP · Unidad OI-38 (Etapa 1: 4 Recip. → Etapa 2: 3 Recip.)</span>
+              </h2>
+              <p class="text-[11px] text-slate-600">
+                Clic sobre cualquier valvula <span class="font-hmi-mono font-semibold">XV</span> para alternar su estado en la prueba actual · Corrientes C1–C10 animadas segun fase
+              </p>
+            </div>
+
+            <!-- ISA-101 / Modern SCADA Color Key -->
+            <div class="flex items-center gap-2.5 text-[10.5px] font-hmi-mono flex-wrap bg-slate-200/80 px-2.5 py-1 rounded border border-slate-400/70">
+              <span class="flex items-center gap-1"><span class="w-3 h-1.5 bg-slate-500 inline-block"></span>Inactivo/Cerrado</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-1.5 bg-sky-600 inline-block"></span>Flujo CIP/Permeado</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-1.5 bg-amber-600 inline-block"></span>Quimico/PTAR</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-700 inline-block"></span>Alarma/Falla</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>Listo/OK</span>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Process Mimic -->
+          <div class="w-full overflow-x-auto rounded border border-slate-500 bg-[#DCE1E7] p-1.5">
+            <svg id="scada-mimic-svg" viewBox="0 0 1280 680" class="w-full h-auto min-w-[880px] rounded bg-gradient-to-b from-[#E3E8EE] to-[#CFD6DE] border border-slate-400" role="img" aria-label="Mimica interactiva SCADA del sistema CIP en unidad OI-38">
+              <defs>
+                <linearGradient id="metalTankGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#64748B"/>
+                  <stop offset="28%" stop-color="#CBD5E1"/>
+                  <stop offset="55%" stop-color="#F1F5F9"/>
+                  <stop offset="85%" stop-color="#94A3B8"/>
+                  <stop offset="100%" stop-color="#475569"/>
+                </linearGradient>
+
+                <linearGradient id="cipLiquidGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.82"/>
+                  <stop offset="100%" stop-color="#0284C7" stop-opacity="0.92"/>
+                </linearGradient>
+
+                <linearGradient id="acidLiquidGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.85"/>
+                  <stop offset="100%" stop-color="#D97706" stop-opacity="0.92"/>
+                </linearGradient>
+
+                <linearGradient id="alkLiquidGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.85"/>
+                  <stop offset="100%" stop-color="#2563EB" stop-opacity="0.92"/>
+                </linearGradient>
+
+                <marker id="mArrowSteel" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <marker id="mArrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284C7"/>
+                </marker>
+                <marker id="mArrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+                </marker>
+
+                <clipPath id="clipTankCip">
+                  <rect x="242" y="216" width="128" height="196" rx="8"/>
+                </clipPath>
+                <clipPath id="clipTankQa">
+                  <rect x="34" y="64" width="76" height="84" rx="6"/>
+                </clipPath>
+                <clipPath id="clipTankQb">
+                  <rect x="126" y="64" width="76" height="84" rx="6"/>
+                </clipPath>
+              </defs>
+
+              <!-- Subtle industrial floor grid in lower area -->
+              <g opacity="0.24" stroke="#64748B" stroke-width="0.7">
+                <line x1="0" y1="530" x2="1280" y2="530"/>
+                <line x1="0" y1="575" x2="1280" y2="575"/>
+                <line x1="0" y1="620" x2="1280" y2="620"/>
+                <line x1="160" y1="530" x2="160" y2="680"/>
+                <line x1="320" y1="530" x2="320" y2="680"/>
+                <line x1="480" y1="530" x2="480" y2="680"/>
+                <line x1="640" y1="530" x2="640" y2="680"/>
+                <line x1="800" y1="530" x2="800" y2="680"/>
+                <line x1="960" y1="530" x2="960" y2="680"/>
+                <line x1="1120" y1="530" x2="1120" y2="680"/>
+              </g>
+
+              <!-- Section Headers -->
+              <text x="24" y="26" fill="#334155" font-size="11" font-weight="700" class="font-hmi-mono">DOSIFICACION QUIMICA (ACIDOS / ALCALINOS)</text>
+              <text x="242" y="26" fill="#334155" font-size="11" font-weight="700" class="font-hmi-mono">PREPARACION · BOMBEO · FILTRACION</text>
+              <text x="720" y="26" fill="#334155" font-size="11" font-weight="700" class="font-hmi-mono">UNIDAD OSMOSIS INVERSA OI-38 (FILTEC BW30-400)</text>
+
+              <!-- CHEMICAL TANKS (TQ-QA-01, TQ-QB-01) -->
+              <rect x="34" y="64" width="76" height="84" rx="6" fill="url(#metalTankGrad)" stroke="#334155" stroke-width="2"/>
+              <g clip-path="url(#clipTankQa)">
+                <rect x="34" y="106" width="76" height="42" fill="url(#acidLiquidGrad)"/>
+              </g>
+              <text x="72" y="56" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700" class="font-hmi-mono">TQ-QA-01</text>
+              <text x="72" y="82" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="700">Acido</text>
+              <rect x="42" y="122" width="60" height="17" rx="3" fill="#1E293B" stroke="#475569"/>
+              <text x="72" y="133.5" text-anchor="middle" fill="#FBBF24" font-size="8.5" font-weight="700" class="font-hmi-mono">LSL-QA OK</text>
+
+              <rect x="126" y="64" width="76" height="84" rx="6" fill="url(#metalTankGrad)" stroke="#334155" stroke-width="2"/>
+              <g clip-path="url(#clipTankQb)">
+                <rect x="126" y="96" width="76" height="52" fill="url(#alkLiquidGrad)"/>
+              </g>
+              <text x="164" y="56" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700" class="font-hmi-mono">TQ-QB-01</text>
+              <text x="164" y="82" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="700">Alcalino</text>
+              <rect x="134" y="122" width="60" height="17" rx="3" fill="#1E293B" stroke="#475569"/>
+              <text x="164" y="133.5" text-anchor="middle" fill="#60A5FA" font-size="8.5" font-weight="700" class="font-hmi-mono">LSL-QB OK</text>
+
+              <!-- Dosing Lines -->
+              <path id="svg-pipe-dp-acid" d="M 72 148 L 72 184 L 272 184 L 272 212" fill="none" stroke="#64748B" stroke-width="3.5" marker-end="url(#mArrowSteel)"/>
+              <path id="svg-pipe-dp-alk" d="M 164 148 L 164 172 L 296 172 L 296 212" fill="none" stroke="#64748B" stroke-width="3.5" marker-end="url(#mArrowSteel)"/>
+
+              <!-- DP-CIP-01 & DP-CIP-02 Badges -->
+              <g id="svg-dp1-box" transform="translate(72, 166)">
+                <rect x="-28" y="-9" width="56" height="17" rx="4" fill="#1E293B" stroke="#D97706" stroke-width="1.5"/>
+                <text id="svg-dp1-txt" y="3" text-anchor="middle" fill="#FBBF24" font-size="8.5" font-weight="700" class="font-hmi-mono">DP1: OFF</text>
+              </g>
+              <g id="svg-dp2-box" transform="translate(164, 162)">
+                <rect x="-28" y="-9" width="56" height="17" rx="4" fill="#1E293B" stroke="#2563EB" stroke-width="1.5"/>
+                <text id="svg-dp2-txt" y="3" text-anchor="middle" fill="#93C5FD" font-size="8.5" font-weight="700" class="font-hmi-mono">DP2: OFF</text>
+              </g>
+
+              <!-- C1: Permeate Supply -> TQ-CIP-01 -->
+              <rect x="18" y="296" width="96" height="36" rx="5" fill="#1E293B" stroke="#475569" stroke-width="1.8"/>
+              <text x="66" y="312" text-anchor="middle" fill="#38BDF8" font-size="9.5" font-weight="700" class="font-hmi-mono">PERMEADO OI</text>
+              <text x="66" y="324" text-anchor="middle" fill="#CBD5E1" font-size="8.5" class="font-hmi-mono">Corriente 1</text>
+              <path id="svg-pipe-c1" d="M 114 314 L 236 314" fill="none" stroke="#64748B" stroke-width="4.5" marker-end="url(#mArrowSteel)"/>
+
+              <!-- C3: Drain from bottom of TQ-CIP-01 -> PTAR -->
+              <path id="svg-pipe-c3" d="M 282 416 L 282 572 L 336 572" fill="none" stroke="#64748B" stroke-width="4.5" marker-end="url(#mArrowSteel)"/>
+              <text x="228" y="576" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="700" class="font-hmi-mono">Corriente 3 (Drenaje)</text>
+
+              <rect x="342" y="550" width="118" height="44" rx="6" fill="#1E293B" stroke="#D97706" stroke-width="2"/>
+              <text x="401" y="569" text-anchor="middle" fill="#FBBF24" font-size="11" font-weight="700" class="font-hmi-mono">PTAR</text>
+              <text id="svg-ptar3-sub" x="401" y="584" text-anchor="middle" fill="#E2E8F0" font-size="8.5" class="font-hmi-mono">Drenaje / Neut: NO</text>
+
+              <!-- C2: Suction TQ-CIP-01 -> BC-CIP-01 -->
+              <path id="svg-pipe-c2" d="M 326 416 L 326 472 L 456 472" fill="none" stroke="#64748B" stroke-width="5" marker-end="url(#mArrowSteel)"/>
+              <text x="382" y="490" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="700" class="font-hmi-mono">Corriente 2 (Succion)</text>
+
+              <!-- C4: Pump Discharge Vertical Riser -->
+              <path id="svg-pipe-c4" d="M 480 448 L 480 232" fill="none" stroke="#64748B" stroke-width="5"/>
+              <text x="504" y="388" fill="#334155" font-size="9.5" font-weight="700" class="font-hmi-mono">C4 Descarga</text>
+
+              <!-- C10: Tank Recirculation Loop back to TQ-CIP-01 -->
+              <path id="svg-pipe-c10" d="M 480 232 L 326 232 L 326 212" fill="none" stroke="#64748B" stroke-width="4" marker-end="url(#mArrowSteel)"/>
+              <rect x="346" y="216" width="116" height="16" rx="4" fill="#1E293B" stroke="#64748B"/>
+              <text x="404" y="227" text-anchor="middle" fill="#7DD3FC" font-size="8.5" font-weight="700" class="font-hmi-mono">Corriente 10 (Recirc)</text>
+
+              <!-- Line to Filter FP-CIP-01 & C5 to OI-38 -->
+              <path id="svg-pipe-to-fp" d="M 480 232 L 574 232 L 574 266" fill="none" stroke="#64748B" stroke-width="4.5" marker-end="url(#mArrowSteel)"/>
+              <path id="svg-pipe-c5" d="M 608 328 L 716 328" fill="none" stroke="#64748B" stroke-width="5" marker-end="url(#mArrowSteel)"/>
+              <text x="662" y="314" text-anchor="middle" fill="#334155" font-size="9" font-weight="700" class="font-hmi-mono">C5 Alimentacion CIP</text>
+
+              <!-- Normal OI-38 Service Feed & BA-OI-38 -->
+              <path id="svg-pipe-service" d="M 654 510 L 654 328" fill="none" stroke="#64748B" stroke-width="3.5" stroke-dasharray="6 4"/>
+              <rect x="596" y="510" width="116" height="44" rx="6" fill="#1E293B" stroke="#475569" stroke-width="1.8"/>
+              <text x="654" y="528" text-anchor="middle" fill="#E2E8F0" font-size="9.5" font-weight="700" class="font-hmi-mono">AGUA ALIM. OI-38</text>
+              <text x="654" y="542" text-anchor="middle" fill="#94A3B8" font-size="8.5" class="font-hmi-mono">BA-OI-38 / XV-OI38-01</text>
+
+              <!-- C7: CIP Return from OI-38 top collector -> TQ-CIP-01 -->
+              <path id="svg-pipe-c7" d="M 920 248 L 920 116 L 348 116 L 348 212" fill="none" stroke="#64748B" stroke-width="4.5" marker-end="url(#mArrowSteel)"/>
+              <rect x="520" y="102" width="230" height="18" rx="4" fill="#1E293B" stroke="#475569"/>
+              <text id="svg-label-c7" x="635" y="114" text-anchor="middle" fill="#38BDF8" font-size="9" font-weight="700" class="font-hmi-mono">Corriente 7 · Retorno CIP → TQ-CIP-01</text>
+
+              <!-- C6: Concentrate / Displacement / Rinse -> PTAR -->
+              <path id="svg-pipe-c6" d="M 994 276 L 1110 276 L 1110 344 L 1146 344" fill="none" stroke="#64748B" stroke-width="4.5" marker-end="url(#mArrowSteel)"/>
+              <text id="svg-label-c6" x="1054" y="262" text-anchor="middle" fill="#334155" font-size="9" font-weight="700" class="font-hmi-mono">Corriente 6 → PTAR</text>
+
+              <rect x="1152" y="320" width="110" height="46" rx="6" fill="#1E293B" stroke="#D97706" stroke-width="2"/>
+              <text x="1207" y="339" text-anchor="middle" fill="#FBBF24" font-size="10.5" font-weight="700" class="font-hmi-mono">PTAR (C6)</text>
+              <text id="svg-ptar6-sub" x="1207" y="354" text-anchor="middle" fill="#E2E8F0" font-size="8.5" class="font-hmi-mono">Concentrado / CIP</text>
+
+              <!-- C8: Permeate Line from OI-38 -->
+              <path id="svg-pipe-c8" d="M 920 408 L 920 462 L 1146 462" fill="none" stroke="#0284C7" stroke-width="4.5" marker-end="url(#mArrowBlue)"/>
+              <text x="1040" y="452" text-anchor="middle" fill="#0369A1" font-size="9.5" font-weight="700" class="font-hmi-mono">Corriente 8 · Permeado</text>
+
+              <rect x="1152" y="438" width="110" height="46" rx="6" fill="#1E293B" stroke="#0284C7" stroke-width="2"/>
+              <text x="1207" y="457" text-anchor="middle" fill="#38BDF8" font-size="10" font-weight="700" class="font-hmi-mono">PERMEADO</text>
+              <text id="svg-perm8-sub" x="1207" y="472" text-anchor="middle" fill="#E2E8F0" font-size="8.5" class="font-hmi-mono">A Almacenamiento</text>
+
+              <!-- C9: Inter-stage / Drain Line -->
+              <path id="svg-pipe-c9" d="M 920 408 L 920 538 L 1146 538" fill="none" stroke="#64748B" stroke-width="4" marker-end="url(#mArrowSteel)"/>
+              <text x="1040" y="528" text-anchor="middle" fill="#334155" font-size="9" font-weight="700" class="font-hmi-mono">Corriente 9 · Inter-Etapa</text>
+
+              <rect x="1152" y="515" width="110" height="42" rx="6" fill="#1E293B" stroke="#64748B" stroke-width="1.8"/>
+              <text x="1207" y="533" text-anchor="middle" fill="#E2E8F0" font-size="9.5" font-weight="700" class="font-hmi-mono">RECUP. / PTAR</text>
+              <text id="svg-c9-sub" x="1207" y="546" text-anchor="middle" fill="#94A3B8" font-size="8" class="font-hmi-mono">C9 Inter-Recip.</text>
+
+              <!-- MAIN CIP TANK: TQ-CIP-01 (800 L) -->
+              <rect x="236" y="212" width="140" height="204" rx="10" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="2.5"/>
+              <g clip-path="url(#clipTankCip)">
+                <rect id="svg-tq-liquid" x="236" y="340" width="140" height="80" fill="url(#cipLiquidGrad)"/>
+              </g>
+              <text x="306" y="202" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700" class="font-hmi-mono">TQ-CIP-01 (800 L)</text>
+
+              <!-- Tank Dark HMI Readout Box -->
+              <rect x="248" y="242" width="116" height="86" rx="5" fill="#0F172A" fill-opacity="0.88" stroke="#475569"/>
+              <text id="svg-tq-vol" x="306" y="261" text-anchor="middle" fill="#FBBF24" font-size="13" font-weight="700" class="font-hmi-mono">0 L (0%)</text>
+              <text id="svg-tq-ph" x="306" y="279" text-anchor="middle" fill="#38BDF8" font-size="10.5" font-weight="700" class="font-hmi-mono">pH: 7.00</text>
+              <text id="svg-tq-temp" x="306" y="297" text-anchor="middle" fill="#A7F3D0" font-size="10.5" font-weight="700" class="font-hmi-mono">T: 24.0 °C</text>
+              <text id="svg-tq-cond" x="306" y="315" text-anchor="middle" fill="#FDE68A" font-size="10" font-weight="700" class="font-hmi-mono">Cond: 60 µS/cm</text>
+
+              <!-- Level Switch Badges (LSL / LSH) -->
+              <rect id="svg-lsl-badge" x="248" y="386" width="52" height="18" rx="3" fill="#1E293B" stroke="#10B981"/>
+              <text id="svg-lsl-txt" x="274" y="398" text-anchor="middle" fill="#34D399" font-size="8.5" font-weight="700" class="font-hmi-mono">LSL: OK</text>
+
+              <rect id="svg-lsh-badge" x="308" y="220" width="56" height="18" rx="3" fill="#1E293B" stroke="#64748B"/>
+              <text id="svg-lsh-txt" x="336" y="232" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-weight="700" class="font-hmi-mono">LSH: OK</text>
+
+              <!-- FILTER: FP-CIP-01 -->
+              <rect x="548" y="266" width="60" height="62" rx="7" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="2"/>
+              <text x="578" y="292" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700" class="font-hmi-mono">FP-CIP</text>
+              <text x="578" y="305" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="700" class="font-hmi-mono">-01</text>
+              <rect x="552" y="311" width="52" height="13" rx="2" fill="#1E293B"/>
+              <text id="svg-fp-dp" x="578" y="320.5" text-anchor="middle" fill="#FBBF24" font-size="8" font-weight="700" class="font-hmi-mono">ΔP 14%</text>
+
+              <!-- PUMP: BC-CIP-01 + VF-CIP-01 -->
+              <g id="svg-pump-group" transform="translate(480, 472)">
+                <circle cx="0" cy="0" r="24" fill="#1E293B" stroke="#38BDF8" stroke-width="2.5"/>
+                <circle id="svg-pump-ring" cx="0" cy="0" r="18" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="5 3"/>
+                <polygon points="-7,-9 11,0 -7,9" fill="#38BDF8"/>
+              </g>
+              <text x="480" y="510" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="700" class="font-hmi-mono">BC-CIP-01</text>
+              <rect x="444" y="516" width="72" height="17" rx="3" fill="#0F172A" stroke="#0284C7"/>
+              <text id="svg-vfd-badge" x="480" y="527.5" text-anchor="middle" fill="#38BDF8" font-size="8.5" font-weight="700" class="font-hmi-mono">VFD: 0%</text>
+
+              <!-- OI-38 SKID CONTAINER -->
+              <rect x="716" y="156" width="284" height="252" rx="10" fill="#D5DCE4" fill-opacity="0.72" stroke="#475569" stroke-width="2" stroke-dasharray="8 4"/>
+              <text x="858" y="175" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700" class="font-hmi-mono">SKID OSMOSIS INVERSA OI-38</text>
+              <text id="svg-oi38-mode" x="858" y="190" text-anchor="middle" fill="#0369A1" font-size="9.5" font-weight="700" class="font-hmi-mono">MODO: EN ESPERA CIP · PERMISIVOS OK</text>
+
+              <!-- Stage 1 Pressure Vessels (4 vessels) -->
+              <g id="svg-stage1-vessels">
+                <rect x="734" y="206" width="96" height="24" rx="11" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="1.8"/>
+                <text x="782" y="221.5" text-anchor="middle" fill="#0F172A" font-size="8.5" font-weight="700" class="font-hmi-mono">E1-R01 BW30-400</text>
+
+                <rect x="734" y="236" width="96" height="24" rx="11" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="1.8"/>
+                <text x="782" y="251.5" text-anchor="middle" fill="#0F172A" font-size="8.5" font-weight="700" class="font-hmi-mono">E1-R02 BW30-400</text>
+
+                <rect x="734" y="266" width="96" height="24" rx="11" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="1.8"/>
+                <text x="782" y="281.5" text-anchor="middle" fill="#0F172A" font-size="8.5" font-weight="700" class="font-hmi-mono">E1-R03 BW30-400</text>
+
+                <rect x="734" y="296" width="96" height="24" rx="11" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="1.8"/>
+                <text x="782" y="311.5" text-anchor="middle" fill="#0F172A" font-size="8.5" font-weight="700" class="font-hmi-mono">E1-R04 BW30-400</text>
+              </g>
+
+              <!-- Stage 2 Pressure Vessels (3 vessels) -->
+              <g id="svg-stage2-vessels">
+                <rect x="878" y="218" width="96" height="25" rx="11" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="1.8"/>
+                <text x="926" y="234" text-anchor="middle" fill="#0F172A" font-size="8.5" font-weight="700" class="font-hmi-mono">E2-R01 BW30-400</text>
+
+                <rect x="878" y="251" width="96" height="25" rx="11" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="1.8"/>
+                <text x="926" y="267" text-anchor="middle" fill="#0F172A" font-size="8.5" font-weight="700" class="font-hmi-mono">E2-R02 BW30-400</text>
+
+                <rect x="878" y="284" width="96" height="25" rx="11" fill="url(#metalTankGrad)" stroke="#1E293B" stroke-width="1.8"/>
+                <text x="926" y="300" text-anchor="middle" fill="#0F172A" font-size="8.5" font-weight="700" class="font-hmi-mono">E2-R03 BW30-400</text>
+              </g>
+
+              <!-- Interstage connector inside skid -->
+              <path d="M 830 263 L 878 263" fill="none" stroke="#0284C7" stroke-width="3.5" marker-end="url(#mArrowBlue)"/>
+
+              <!-- Skid Instrumentation Strip -->
+              <rect x="730" y="336" width="256" height="62" rx="6" fill="#0F172A" stroke="#475569"/>
+              <text id="svg-skid-fit" x="742" y="354" fill="#38BDF8" font-size="9.5" font-weight="700" class="font-hmi-mono">FIT-CIP-01: 0.0 m³/h</text>
+              <text id="svg-skid-pt" x="862" y="354" fill="#FBBF24" font-size="9.5" font-weight="700" class="font-hmi-mono">PT-OI38: 0.0 bar</text>
+              <text id="svg-skid-cond" x="742" y="373" fill="#A7F3D0" font-size="9.5" font-weight="700" class="font-hmi-mono">COND-RET: 60 µS/cm</text>
+              <text id="svg-skid-ph" x="862" y="373" fill="#93C5FD" font-size="9.5" font-weight="700" class="font-hmi-mono">pH-RET: 7.00</text>
+              <text id="svg-skid-lim" x="858" y="390" text-anchor="middle" fill="#CBD5E1" font-size="8.5" class="font-hmi-mono">Proteccion Membranas: P &lt; 4.5 bar · T &lt; 35 °C</text>
+
+              <!-- INTERACTIVE VALVES LAYER (XV-01 .. XV-11) -->
+              <g id="svg-valves-layer"></g>
+
+              <!-- BOTTOM HMI DIAGNOSTIC / INTERLOCK BAR INSIDE MIMIC -->
+              <g transform="translate(18, 608)">
+                <rect x="0" y="0" width="1244" height="58" rx="6" fill="#1E293B" stroke="#475569" stroke-width="1.5"/>
+                <text x="16" y="21" fill="#38BDF8" font-size="10" font-weight="700" class="font-hmi-mono">ESTADO OPERATIVO DE FASE:</text>
+                <text id="svg-bottom-phase-summary" x="214" y="21" fill="#F8FAFC" font-size="10" font-weight="600" class="font-hmi-mono">Fase 0 - Reposo / Listo · En espera de comando de inicio</text>
+                <text x="16" y="42" fill="#FBBF24" font-size="9.5" font-weight="700" class="font-hmi-mono">ENCLAVAMIENTO / ACCION:</text>
+                <text id="svg-bottom-interlock-summary" x="214" y="42" fill="#E2E8F0" font-size="9.5" class="font-hmi-mono">OI-38 detenida · XV-OI38-01 y XV-OI38-02 cerradas · Sin alarma LSL</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Compact Valves & Currents Quick Matrix Below Mimic -->
+        <div class="scada-bevel-panel rounded-lg p-2.5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wide">
+              Estado de Valvulas Automatizadas (XV-01 a XV-11) · Clic para alternar manualmente
+            </h3>
+            <span class="text-[11px] font-hmi-mono text-slate-600">Verde = ABIERTA · Gris = CERRADA</span>
+          </div>
+          <div id="valve-quick-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-11 gap-1.5 font-hmi-mono text-[11px]"></div>
+        </div>
+      </div>
+
+      <!-- Right Column: Process Parameters, Current Flows & Action Log (4 cols) -->
+      <div class="xl:col-span-4 flex flex-col gap-3 min-w-0">
+        <!-- Process Parameters Card -->
+        <div class="scada-dark-box text-slate-100 rounded-lg p-3 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-700 pb-1.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300 font-hmi-mono">
+              Variables y Setpoints de Proceso
+            </h3>
+            <span id="param-step-tag" class="text-[10px] font-hmi-mono px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-amber-300">
+              PASO 01/12
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs font-hmi-mono">
+            <!-- Volume bar -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-300">Volumen TQ-CIP-01</span>
+                <span id="txt-bar-vol" class="text-amber-300 font-bold">0 / 800 L (0%)</span>
+              </div>
+              <div class="w-full h-2 rounded bg-slate-900 overflow-hidden border border-slate-700">
+                <div id="bar-vol" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- pH bar -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-300">pH Solucion (AIT-CIP-01)</span>
+                <span id="txt-bar-ph" class="text-sky-300 font-bold">7.00 pH</span>
+              </div>
+              <div class="w-full h-2 rounded bg-slate-900 overflow-hidden border border-slate-700">
+                <div id="bar-ph" class="h-full bg-sky-400 transition-all duration-300" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <!-- Temp bar -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-300">Temperatura (TT-CIP-01)</span>
+                <span id="txt-bar-temp" class="text-emerald-300 font-bold">24.0 °C / 35.0 °C</span>
+              </div>
+              <div class="w-full h-2 rounded bg-slate-900 overflow-hidden border border-slate-700">
+                <div id="bar-temp" class="h-full bg-emerald-400 transition-all duration-300" style="width: 68%"></div>
+              </div>
+            </div>
+
+            <!-- VFD bar -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="text-slate-300">Variador VF-CIP-01 / Caudal</span>
+                <span id="txt-bar-vfd" class="text-cyan-300 font-bold">0% · 0.0 m³/h</span>
+              </div>
+              <div class="w-full h-2 rounded bg-slate-900 overflow-hidden border border-slate-700">
+                <div id="bar-vfd" class="h-full bg-cyan-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 pt-1 text-[11px] font-hmi-mono">
+            <div class="bg-slate-900/90 border border-slate-700 rounded px-2.5 py-1.5">
+              <div class="text-[9.5px] text-slate-400">DOSIFICACION</div>
+              <div id="txt-dosing-state" class="font-bold text-amber-300 mt-0.5">DP1 OFF · DP2 OFF</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded px-2.5 py-1.5">
+              <div class="text-[9.5px] text-slate-400">FILTRO FP-CIP-01</div>
+              <div id="txt-filter-state" class="font-bold text-emerald-300 mt-0.5">ΔP 14.0% · SIN DISPARO</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Currents (C1 - C10) Card -->
+        <div class="scada-bevel-panel rounded-lg p-3 space-y-2">
+          <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wide font-hmi-mono">
+            Corrientes de Proceso (C1–C10) en Escaneo Actual
+          </h3>
+          <div id="currents-list" class="space-y-1.5 max-h-[250px] overflow-y-auto pr-1 text-[11px] font-hmi-mono"></div>
+        </div>
+
+        <!-- Chronological Operator Event Log -->
+        <div class="scada-dark-box text-slate-100 rounded-lg p-3 space-y-2 flex-1">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300 font-hmi-mono">
+              Registro Cronologico de Eventos
+            </h3>
+            <span id="event-count-badge" class="text-[10px] font-hmi-mono text-slate-400">1 evento</span>
+          </div>
+          <div id="event-log-list" class="space-y-1.5 max-h-[220px] overflow-y-auto pr-1 text-[11px] font-hmi-mono"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: SEQUENCE & INTERLOCKS                                         -->
+    <!-- ===================================================================== -->
+    <section id="view-sequence" class="hmi-view-panel hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-7 scada-bevel-panel rounded-lg p-3 space-y-2.5">
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">
+            Secuencia Operativa CIP (Fases 0 a 10 · 12 Escaneos de Prueba)
+          </h2>
+          <p class="text-xs text-slate-600">
+            Haz clic en cualquier fila de la secuencia para saltar directamente a ese escaneo y sincronizar el mimico, valvulas y subproceso.
+          </p>
+          <div class="overflow-x-auto border border-slate-400 rounded bg-white">
+            <table class="w-full text-left border-collapse font-hmi-mono text-[11px]">
+              <thead class="bg-slate-800 text-slate-100">
+                <tr>
+                  <th class="py-2 px-2.5">Esc.</th>
+                  <th class="py-2 px-2.5">Fase</th>
+                  <th class="py-2 px-2.5">Subproceso / Accion</th>
+                  <th class="py-2 px-2.5">Vol / pH</th>
+                  <th class="py-2 px-2.5">VFD / Caudal</th>
+                </tr>
+              </thead>
+              <tbody id="sequence-table-body" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-3">
+          <div class="scada-dark-box text-slate-100 rounded-lg p-3 space-y-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300 font-hmi-mono">
+              Matriz de Enclavamientos y Permisivos (OI-38 / TQ-CIP-01)
+            </h3>
+            <div id="interlocks-checklist" class="space-y-2 text-xs font-hmi-mono"></div>
+          </div>
+
+          <div class="scada-bevel-panel rounded-lg p-3 space-y-2">
+            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wide font-hmi-mono">
+              Reglas de Seguridad de Membranas (FilmTec BW30-400)
+            </h3>
+            <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
+              <li><strong>Presion maxima CIP:</strong> Limite operativo <strong>&lt; 4.5 bar</strong> para evitar compactacion o dano en membranas BW30-400.</li>
+              <li><strong>Temperatura maxima CIP:</strong> Limite <strong>&lt; 35.0 °C</strong> (controlado mediante intercambio / recirculacion y monitoreo TT-CIP-01).</li>
+              <li><strong>Aislamiento de servicio:</strong> Durante el CIP, la alimentacion normal de agua cruda/filtrada hacia OI-38 permanece bloqueada y el permeado se desvia segun etapa.</li>
+              <li><strong>Neutralizacion PTAR:</strong> Activacion de neutralizacion en PTAR cuando se descargan soluciones quimicas (acido/alcalino) fuera de rango neutro.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: ALARMS & DIAGNOSTICS                                          -->
+    <!-- ===================================================================== -->
+    <section id="view-alarms" class="hmi-view-panel hidden space-y-3">
+      <div class="scada-bevel-panel rounded-lg p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">
+              Consola de Alarmas ISA-18.2 y Diagnostico de Instrumentacion
+            </h2>
+            <p class="text-xs text-slate-600">
+              Reconoce alarmas activas o simula condiciones de prueba para verificar el comportamiento del PLC / PanelView Plus 7.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 font-hmi-mono text-xs">
+            <button id="btn-sim-lsl" type="button" class="px-3 py-1.5 rounded bg-red-700 hover:bg-red-800 text-white font-bold cursor-pointer">
+              Simular Alarma LSL (Bajo Nivel)
+            </button>
+            <button id="btn-clear-sim-alarms" type="button" class="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-800 text-white font-semibold cursor-pointer">
+              Restablecer Simulacion
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-400 rounded bg-white">
+          <table class="w-full text-left border-collapse font-hmi-mono text-xs">
+            <thead class="bg-slate-800 text-slate-100">
+              <tr>
+                <th class="py-2 px-3">Tag / ID</th>
+                <th class="py-2 px-3">Severidad</th>
+                <th class="py-2 px-3">Estado</th>
+                <th class="py-2 px-3">Descripcion</th>
+                <th class="py-2 px-3">Accion / Diagnostico</th>
+                <th class="py-2 px-3">Control</th>
+              </tr>
+            </thead>
+            <tbody id="alarms-table-body" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: CYCLE REPORT                                                  -->
+    <!-- ===================================================================== -->
+    <section id="view-report" class="hmi-view-panel hidden space-y-3">
+      <div class="scada-bevel-panel rounded-lg p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">
+              Reporte Consolidado de Ciclo CIP · Unidad OI-38 (Caucagua)
+            </h2>
+            <p class="text-xs text-slate-600">
+              Resumen de volumenes, quimicos, parametros fisicoquimicos y trazabilidad de pruebas del ciclo CIP.
+            </p>
+          </div>
+          <button id="btn-report-export" type="button" class="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-hmi-mono text-xs font-bold cursor-pointer">
+            Descargar JSON de Ciclo
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 font-hmi-mono">
+          <div class="scada-dark-box text-white rounded p-3">
+            <div class="text-[10px] text-slate-400">CAPACIDAD TANQUE CIP</div>
+            <div class="text-lg font-bold text-amber-300 mt-0.5">800 Litros</div>
+            <div class="text-[11px] text-slate-300 mt-1">TQ-CIP-01 · LSL / LSH activos</div>
+          </div>
+          <div class="scada-dark-box text-white rounded p-3">
+            <div class="text-[10px] text-slate-400">MEMBRANAS OI-38</div>
+            <div class="text-lg font-bold text-sky-300 mt-0.5">7 Recipientes</div>
+            <div class="text-[11px] text-slate-300 mt-1">Etapa 1 (4) → Etapa 2 (3) BW30-400</div>
+          </div>
+          <div class="scada-dark-box text-white rounded p-3">
+            <div class="text-[10px] text-slate-400">VENTANA OPERATIVA</div>
+            <div class="text-lg font-bold text-emerald-300 mt-0.5">&lt; 4.5 bar · &lt; 35 °C</div>
+            <div class="text-[11px] text-slate-300 mt-1">Proteccion hidraulica y termica</div>
+          </div>
+          <div class="scada-dark-box text-white rounded p-3">
+            <div class="text-[10px] text-slate-400">AVANCE DE ESCANEOS</div>
+            <div id="report-scan-progress" class="text-lg font-bold text-cyan-300 mt-0.5">1 / 12</div>
+            <div id="report-current-phase" class="text-[11px] text-slate-300 mt-1">Fase 0 - Reposo / Listo</div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-400 rounded bg-white">
+          <table class="w-full text-left border-collapse font-hmi-mono text-[11px]">
+            <thead class="bg-slate-800 text-slate-100">
+              <tr>
+                <th class="py-2 px-2.5">#</th>
+                <th class="py-2 px-2.5">Fase</th>
+                <th class="py-2 px-2.5">Volumen (L)</th>
+                <th class="py-2 px-2.5">pH</th>
+                <th class="py-2 px-2.5">Temp (°C)</th>
+                <th class="py-2 px-2.5">Cond (µS/cm)</th>
+                <th class="py-2 px-2.5">VFD (%)</th>
+                <th class="py-2 px-2.5">Caudal (m³/h)</th>
+                <th class="py-2 px-2.5">Observacion</th>
+              </tr>
+            </thead>
+            <tbody id="report-table-body" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-slate-800 text-slate-300 border-t border-slate-950 font-hmi-mono text-[11px]">
+    <div class="max-w-[1680px] mx-auto px-2 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        HMI SCADA · TC-CIP-01 (PanelView Plus 7) · Planta Caucagua · Unidad OI-38
+      </div>
+      <div id="footer-status-right" class="text-sky-300">
+        Modo Simulacion / Entrenamiento Operativo · Duracion de fase ajustable
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. PHASE DEFINITIONS & 12 SCAN SCENARIOS (SYNCHRONIZED 1:1)
+      // =========================================================================
+      const PHASE_DEFINITIONS = [
+        {
+          phaseId: 0,
+          shortLabel: "F0 · REPOSO",
+          fullName: "0 - REPOSO / LISTO",
+          subprocess: "En espera de inicio de secuencia",
+          detail: "Permisivos verificados: OI-38 detenida, XV-OI38-01 y XV-OI38-02 cerradas, nivel sin LSL.",
+          interlock: "OI-38 detenida · XV-OI38-01/02 cerradas · Sin alarma LSL"
+        },
+        {
+          phaseId: 1,
+          shortLabel: "F1 · LLENADO",
+          fullName: "1 - LLENADO PERMEADO (C1)",
+          subprocess: "Carga de agua permeada hacia TQ-CIP-01",
+          detail: "Valvula XV-01 abierta; Corriente 1 llena TQ-CIP-01 hasta nivel operativo de trabajo.",
+          interlock: "XV-01 ABIERTA · LSL despejado · Preparando acondicionamiento"
+        },
+        {
+          phaseId: 2,
+          shortLabel: "F2 · DOSIF. QUIM",
+          fullName: "2 - DOSIFICACION QUIMICA + RECIRC (C10)",
+          subprocess: "Inyeccion DP-CIP-01/02 y homogeneizacion por recirculacion C10",
+          detail: "BC-CIP-01 en recirculacion interna hacia TQ-CIP-01 (C10) mientras se ajusta pH y conductividad.",
+          interlock: "Recirculacion C10 activa · Control AIT-CIP-01 (pH) y AIT-CIP-02 (Cond)"
+        },
+        {
+          phaseId: 3,
+          shortLabel: "F3 · TEMP / CALENT",
+          fullName: "3 - ACONDICIONAMIENTO TERMICO (< 35 °C)",
+          subprocess: "Estabilizacion termica y recirculacion previa a circulacion CIP",
+          detail: "Monitoreo estricto de TT-CIP-01 por debajo de 35.0 °C para proteger membranas BW30-400.",
+          interlock: "Limite termico TT-CIP-01 < 35.0 °C · Presion < 4.5 bar"
+        },
+        {
+          phaseId: 4,
+          shortLabel: "F4 · CIP ETAPA 1",
+          fullName: "4 - CIRCULACION CIP ETAPA 1 (4 RECIPIENTES)",
+          subprocess: "Lavado quimico en Etapa 1 (E1-R01..R04) con retorno C7 a TQ-CIP-01",
+          detail: "C5 alimenta Etapa 1; retorno C7 regresa a TQ-CIP-01; monitoreo de dP en FP-CIP-01.",
+          interlock: "Etapa 1 activa · Retorno C7 a TQ-CIP-01 · Monitoreo dP filtro"
+        },
+        {
+          phaseId: 5,
+          shortLabel: "F5 · CIP ETAPA 2",
+          fullName: "5 - CIRCULACION CIP ETAPA 2 (3 RECIPIENTES)",
+          subprocess: "Lavado quimico en Etapa 2 (E2-R01..R03) con retorno C7 a TQ-CIP-01",
+          detail: "Circulacion en segunda etapa de membranas manteniendo presion < 4.5 bar y temperatura < 35 °C.",
+          interlock: "Etapa 2 activa · Retorno C7 a TQ-CIP-01 · Presion y Temp dentro de banda"
+        },
+        {
+          phaseId: 6,
+          shortLabel: "F6 · DESPLAZAM.",
+          fullName: "6 - DESPLAZAMIENTO DE SOLUCION (C6 -> PTAR)",
+          subprocess: "Desplazamiento controlado de solucion CIP hacia PTAR via C6",
+          detail: "XV-06 y XV-07 habilitadas para evacuar solucion desplazada hacia PTAR sin contaminar permeado.",
+          interlock: "Desplazamiento C6 hacia PTAR · Neutralizacion PTAR activa"
+        },
+        {
+          phaseId: 7,
+          shortLabel: "F7 · ENJUAGUE",
+          fullName: "7 - ENJUAGUE CON PERMEADO",
+          subprocess: "Enjuague de barrido con permeado hasta normalizar conductividad",
+          detail: "Barrido hidraulico de lazo CIP y membranas verificando descenso de conductividad en AIT-CIP-02.",
+          interlock: "Enjuague activo · Verificando conductividad de retorno"
+        },
+        {
+          phaseId: 8,
+          shortLabel: "F8 · DRENAJE / NEUT",
+          fullName: "8 - DRENAJE TQ-CIP-01 Y NEUTRALIZACION PTAR (C3)",
+          subprocess: "Vaciado de TQ-CIP-01 hacia PTAR por Corriente 3 con neutralizacion",
+          detail: "XV-03 abierta; descarga hacia PTAR con neutralizacion activa hasta vaciado seguro.",
+          interlock: "Drenaje C3 hacia PTAR · Neutralizacion PTAR: SI"
+        },
+        {
+          phaseId: 9,
+          shortLabel: "F9 · VERIFICACION",
+          fullName: "9 - VERIFICACION POST-CIP Y RETORNO A SERVICIO",
+          subprocess: "Confirmacion de pH neutro, conductividad baja y cierre de lazo CIP",
+          detail: "Cierre de valvulas CIP y preparacion para reincorporar la unidad OI-38 a produccion normal.",
+          interlock: "pH y conductividad conformes · Preparando liberacion de OI-38"
+        },
+        {
+          phaseId: 10,
+          shortLabel: "F10 · COMPLETADO",
+          fullName: "10 - CICLO CIP COMPLETADO / LISTO OI-38",
+          subprocess: "Ciclo CIP finalizado satisfactoriamente · Unidad OI-38 lista",
+          detail: "Bombas CIP detenidas, valvulas en posicion segura y registro de ciclo disponible para revision.",
+          interlock: "Ciclo completado · OI-38 lista para reanudar operacion normal"
+        }
+      ];
+
+      const VALVE_IDS = [
+        "XV-01", "XV-02", "XV-03", "XV-04", "XV-05",
+        "XV-06", "XV-07", "XV-08", "XV-09", "XV-10", "XV-11"
+      ];
+
+      const SCAN_SCENARIOS = [
+        {
+          scan: 1,
+          phaseId: 0,
+          vol: 0,
+          ph: 7.0,
+          temp: 24.0,
+          cond: 60,
+          vfd: 0,
+          flow: 0.0,
+          pt: 0.0,
+          dpPct: 14.0,
+          dpTrip: true,
+          dpAck: false,
+          dpReset: false,
+          dpNote: "Disparo dP 14.0% activo",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: false,
+          pumpOn: false,
+          c1Active: false,
+          c2Active: false,
+          c3Active: false,
+          c4Active: false,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 -> PTAR (Espera)",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #01 · Fase 0 Reposo: Permisivos OK, OI-38 detenida, XV-OI38-01/02 cerradas."
+        },
+        {
+          scan: 2,
+          phaseId: 1,
+          vol: 340,
+          ph: 7.0,
+          temp: 24.2,
+          cond: 65,
+          vfd: 0,
+          flow: 4.5,
+          pt: 0.4,
+          dpPct: 14.0,
+          dpTrip: true,
+          dpAck: false,
+          dpReset: false,
+          dpNote: "Llenando desde permeado (C1)",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: false,
+          pumpOn: false,
+          c1Active: true,
+          c2Active: false,
+          c3Active: false,
+          c4Active: false,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": true, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #02 · Fase 1 Llenado: XV-01 abierta, Corriente 1 alimenta TQ-CIP-01 (340 L)."
+        },
+        {
+          scan: 3,
+          phaseId: 1,
+          vol: 680,
+          ph: 7.1,
+          temp: 24.5,
+          cond: 70,
+          vfd: 0,
+          flow: 4.8,
+          pt: 0.6,
+          dpPct: 13.5,
+          dpTrip: true,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Nivel 680 L · Alarma dP reconocida",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: false,
+          pumpOn: false,
+          c1Active: true,
+          c2Active: false,
+          c3Active: false,
+          c4Active: false,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": true, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #03 · Fase 1 Llenado: TQ-CIP-01 alcanza 680 L (85%). Operador reconoce disparo dP."
+        },
+        {
+          scan: 4,
+          phaseId: 2,
+          vol: 720,
+          ph: 10.6,
+          temp: 26.5,
+          cond: 4850,
+          vfd: 65,
+          flow: 11.2,
+          pt: 1.8,
+          dpPct: 12.0,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: true,
+          dpNote: "Reinicio dP ejecutado (12.0%)",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: true,
+          pumpOn: true,
+          c1Active: false,
+          c2Active: true,
+          c3Active: false,
+          c4Active: true,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: true,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": true, "XV-03": false, "XV-04": true,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #04 · Fase 2 Dosificacion + Recirc C10: DP-CIP-02 activa, pH 10.6, VFD 65%."
+        },
+        {
+          scan: 5,
+          phaseId: 3,
+          vol: 720,
+          ph: 10.5,
+          temp: 32.4,
+          cond: 4920,
+          vfd: 72,
+          flow: 12.5,
+          pt: 2.1,
+          dpPct: 11.5,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: true,
+          dpNote: "Temp 32.4 °C (< 35 °C limite)",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: false,
+          pumpOn: true,
+          c1Active: false,
+          c2Active: true,
+          c3Active: false,
+          c4Active: true,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: true,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": false, "XV-04": true,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #05 · Fase 3 Temp: Estabilizacion termica en 32.4 °C (bajo limite 35.0 °C)."
+        },
+        {
+          scan: 6,
+          phaseId: 4,
+          vol: 710,
+          ph: 10.4,
+          temp: 33.1,
+          cond: 4780,
+          vfd: 82,
+          flow: 14.8,
+          pt: 3.4,
+          dpPct: 15.2,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Etapa 1 (4 recipientes) · 3.4 bar",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: false,
+          pumpOn: true,
+          c1Active: false,
+          c2Active: true,
+          c3Active: false,
+          c4Active: true,
+          c5Active: true,
+          c6Active: false,
+          c7Active: true,
+          c8Active: false,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno Etapa 1 -> TQ",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": true, "XV-06": false, "XV-07": false, "XV-08": true,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #06 · Fase 4 CIP Etapa 1: Circulacion por 4 recipientes (C5 -> OI-38 -> C7)."
+        },
+        {
+          scan: 7,
+          phaseId: 5,
+          vol: 695,
+          ph: 10.2,
+          temp: 33.8,
+          cond: 4610,
+          vfd: 85,
+          flow: 15.2,
+          pt: 3.8,
+          dpPct: 16.0,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Etapa 2 (3 recipientes) · 3.8 bar",
+          permOk: true,
+          neutPtar: false,
+          dp1: true,
+          dp2: false,
+          pumpOn: true,
+          c1Active: false,
+          c2Active: true,
+          c3Active: false,
+          c4Active: true,
+          c5Active: true,
+          c6Active: false,
+          c7Active: true,
+          c8Active: false,
+          c9Active: true,
+          c10Active: false,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno Etapa 2 -> TQ",
+          c9Text: "C9 Paso Inter-Etapa",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": true, "XV-06": false, "XV-07": false, "XV-08": true,
+            "XV-09": true, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #07 · Fase 5 CIP Etapa 2: Circulacion en 3 recipientes (PT 3.8 bar < 4.5 bar)."
+        },
+        {
+          scan: 8,
+          phaseId: 6,
+          vol: 420,
+          ph: 9.4,
+          temp: 31.2,
+          cond: 2950,
+          vfd: 70,
+          flow: 12.0,
+          pt: 2.2,
+          dpPct: 14.5,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Desplazando hacia PTAR (C6)",
+          permOk: true,
+          neutPtar: true,
+          dp1: false,
+          dp2: false,
+          pumpOn: true,
+          c1Active: false,
+          c2Active: true,
+          c3Active: false,
+          c4Active: true,
+          c5Active: true,
+          c6Active: true,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 Desplaz. -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": true, "XV-06": true, "XV-07": true, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #08 · Fase 6 Desplazamiento: Solucion CIP enviada a PTAR por C6; NEUT PTAR activa."
+        },
+        {
+          scan: 9,
+          phaseId: 7,
+          vol: 560,
+          ph: 7.6,
+          temp: 26.8,
+          cond: 420,
+          vfd: 75,
+          flow: 13.4,
+          pt: 2.5,
+          dpPct: 13.0,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Enjuague · Cond 420 µS/cm",
+          permOk: true,
+          neutPtar: true,
+          dp1: false,
+          dp2: false,
+          pumpOn: true,
+          c1Active: true,
+          c2Active: true,
+          c3Active: false,
+          c4Active: true,
+          c5Active: true,
+          c6Active: true,
+          c7Active: false,
+          c8Active: true,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 Enjuague -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": true, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": true, "XV-06": true, "XV-07": true, "XV-08": false,
+            "XV-09": false, "XV-10": true, "XV-11": false
+          },
+          logMsg: "Escaneo #09 · Fase 7 Enjuague: Barrido con permeado; conductividad desciende a 420 µS/cm."
+        },
+        {
+          scan: 10,
+          phaseId: 8,
+          vol: 110,
+          ph: 7.3,
+          temp: 25.4,
+          cond: 140,
+          vfd: 0,
+          flow: 6.2,
+          pt: 0.3,
+          dpPct: 12.5,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Drenaje TQ-CIP-01 -> PTAR (C3)",
+          permOk: true,
+          neutPtar: true,
+          dp1: false,
+          dp2: false,
+          pumpOn: false,
+          c1Active: false,
+          c2Active: false,
+          c3Active: true,
+          c4Active: false,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": true, "XV-04": false,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": true
+          },
+          logMsg: "Escaneo #10 · Fase 8 Drenaje: XV-03 abierta; evacuacion por C3 a PTAR con neutralizacion."
+        },
+        {
+          scan: 11,
+          phaseId: 9,
+          vol: 250,
+          ph: 7.0,
+          temp: 24.5,
+          cond: 75,
+          vfd: 40,
+          flow: 7.5,
+          pt: 1.1,
+          dpPct: 11.8,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Verificacion OK · pH 7.00",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: false,
+          pumpOn: true,
+          c1Active: false,
+          c2Active: true,
+          c3Active: false,
+          c4Active: true,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: true,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": false, "XV-04": true,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #11 · Fase 9 Verificacion: pH 7.00 y conductividad 75 µS/cm confirmados."
+        },
+        {
+          scan: 12,
+          phaseId: 10,
+          vol: 0,
+          ph: 7.0,
+          temp: 24.1,
+          cond: 62,
+          vfd: 0,
+          flow: 0.0,
+          pt: 0.0,
+          dpPct: 11.5,
+          dpTrip: false,
+          dpAck: true,
+          dpReset: false,
+          dpNote: "Ciclo CIP completado · OI-38 lista",
+          permOk: true,
+          neutPtar: false,
+          dp1: false,
+          dp2: false,
+          pumpOn: false,
+          c1Active: false,
+          c2Active: false,
+          c3Active: false,
+          c4Active: false,
+          c5Active: false,
+          c6Active: false,
+          c7Active: false,
+          c8Active: false,
+          c9Active: false,
+          c10Active: false,
+          c6Text: "C6 -> PTAR",
+          c7Text: "C7 Retorno CIP",
+          c9Text: "C9 Inter-Recip.",
+          valves: {
+            "XV-01": false, "XV-02": false, "XV-03": false, "XV-04": false,
+            "XV-05": false, "XV-06": false, "XV-07": false, "XV-08": false,
+            "XV-09": false, "XV-10": false, "XV-11": false
+          },
+          logMsg: "Escaneo #12 · Fase 10 Completado: Ciclo CIP finalizado; unidad OI-38 lista para servicio."
+        }
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE (SINGLE SOURCE OF TRUTH)
+      // =========================================================================
+      const state = {
+        activeView: "mimic",
+        scanIndex: 0, // 0..11 corresponds to Scan #1..#12
+        isPlaying: false,
+        phaseDurationMs: 4500, // Default 4.5s for clear human observation
+        dwellElapsedMs: 0,
+        manualValveOverrides: {}, // { "XV-01": true/false }
+        simLslAlarm: false,
+        ackMap: {
+          "ALM-DP-01": false,
+          "ALM-LSL-01": false
+        },
+        eventLog: [
+          {
+            ts: "11/12/2026 13:55:00",
+            type: "INFO",
+            msg: "HMI TC-CIP-01 inicializado · Fase 0 Reposo · Duracion de fase 4.5 s."
+          }
+        ]
+      };
+
+      let lastTickTime = performance.now();
+
+      // =========================================================================
+      // 3. HELPER FUNCTIONS
+      // =========================================================================
+      function formatTimestamp(d = new Date()) {
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function getCurrentScenario() {
+        return SCAN_SCENARIOS[state.scanIndex] || SCAN_SCENARIOS[0];
+      }
+
+      function getPhaseById(phaseId) {
+        return PHASE_DEFINITIONS.find((p) => p.phaseId === phaseId) || PHASE_DEFINITIONS[0];
+      }
+
+      function getEffectiveValves(scenario) {
+        const merged = Object.assign({}, scenario.valves);
+        for (const k of Object.keys(state.manualValveOverrides)) {
+          merged[k] = state.manualValveOverrides[k];
+        }
+        return merged;
+      }
+
+      function pushEvent(type, msg) {
+        state.eventLog.unshift({
+          ts: formatTimestamp(),
+          type,
+          msg
+        });
+        if (state.eventLog.length > 60) {
+          state.eventLog.length = 60;
+        }
+      }
+
+      function setScan(newIndex, reasonText) {
+        const total = SCAN_SCENARIOS.length;
+        const wrapped = ((newIndex % total) + total) % total;
+        state.scanIndex = wrapped;
+        state.dwellElapsedMs = 0;
+        state.manualValveOverrides = {};
+
+        const sc = getCurrentScenario();
+        const ph = getPhaseById(sc.phaseId);
+        const msg = reasonText || sc.logMsg || `Cambio a Escaneo #${String(sc.scan).padStart(2, "0")} (${ph.fullName})`;
+        pushEvent("FASE", msg);
+        renderAll();
+      }
+
+      function jumpToPhase(targetPhaseId) {
+        const foundIdx = SCAN_SCENARIOS.findIndex((s) => s.phaseId === targetPhaseId);
+        const targetIdx = foundIdx >= 0 ? foundIdx : 0;
+        const ph = getPhaseById(targetPhaseId);
+        setScan(targetIdx, `Operador selecciono ${ph.fullName} -> Escaneo #${String(SCAN_SCENARIOS[targetIdx].scan).padStart(2, "0")}`);
+      }
+
+      function toggleValveManual(valveId) {
+        const sc = getCurrentScenario();
+        const currentValves = getEffectiveValves(sc);
+        const nextVal = !currentValves[valveId];
+        state.manualValveOverrides[valveId] = nextVal;
+        pushEvent("VALVULA", `Conmutacion manual ${valveId} -> ${nextVal ? "ABIERTA" : "CERRADA"} en Escaneo #${String(sc.scan).padStart(2, "0")}.`);
+        renderAll();
+      }
+
+      // =========================================================================
+      // 4. BUILD STATIC SVG VALVES & PHASE BUTTONS
+      // =========================================================================
+      const VALVE_COORDS = {
+        "XV-01": { x: 176, y: 314, label: "XV-01" },
+        "XV-02": { x: 296, y: 184, label: "XV-02" },
+        "XV-03": { x: 282, y: 515, label: "XV-03" },
+        "XV-04": { x: 404, y: 232, label: "XV-04" },
+        "XV-05": { x: 662, y: 328, label: "XV-05" },
+        "XV-06": { x: 1054, y: 276, label: "XV-06" },
+        "XV-07": { x: 1110, y: 316, label: "XV-07" },
+        "XV-08": { x: 920, y: 146, label: "XV-08" },
+        "XV-09": { x: 920, y: 495, label: "XV-09" },
+        "XV-10": { x: 1040, y: 462, label: "XV-10" },
+        "XV-11": { x: 1040, y: 538, label: "XV-11" }
+      };
+
+      function buildSvgValves() {
+        const layer = document.getElementById("svg-valves-layer");
+        layer.innerHTML = "";
+
+        for (const vId of VALVE_IDS) {
+          const pos = VALVE_COORDS[vId];
+          if (!pos) continue;
+
+          const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          g.setAttribute("class", "valve-node");
+          g.setAttribute("id", `svg-valve-${vId}`);
+          g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
+          g.addEventListener("click", () => toggleValveManual(vId));
+
+          const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+          title.textContent = `${vId} — Clic para alternar abierta/cerrada`;
+          g.appendChild(title);
+
+          // Bowtie valve symbol
+          const poly1 = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+          poly1.setAttribute("id", `vpoly1-${vId}`);
+          poly1.setAttribute("points", "-10,-7 0,0 -10,7");
+          poly1.setAttribute("fill", "#475569");
+          poly1.setAttribute("stroke", "#0F172A");
+          poly1.setAttribute("stroke-width", "1.3");
+          g.appendChild(poly1);
+
+          const poly2 = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+          poly2.setAttribute("id", `vpoly2-${vId}`);
+          poly2.setAttribute("points", "10,-7 0,0 10,7");
+          poly2.setAttribute("fill", "#475569");
+          poly2.setAttribute("stroke", "#0F172A");
+          poly2.setAttribute("stroke-width", "1.3");
+          g.appendChild(poly2);
+
+          // Tag pill below valve
+          const pill = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          pill.setAttribute("id", `vpill-${vId}`);
+          pill.setAttribute("x", "-21");
+          pill.setAttribute("y", "9");
+          pill.setAttribute("width", "42");
+          pill.setAttribute("height", "13");
+          pill.setAttribute("rx", "3");
+          pill.setAttribute("fill", "#1E293B");
+          pill.setAttribute("stroke", "#64748B");
+          pill.setAttribute("stroke-width", "1");
+          g.appendChild(pill);
+
+          const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          txt.setAttribute("id", `vtxt-${vId}`);
+          txt.setAttribute("x", "0");
+          txt.setAttribute("y", "18.5");
+          txt.setAttribute("text-anchor", "middle");
+          txt.setAttribute("fill", "#E2E8F0");
+          txt.setAttribute("font-size", "8");
+          txt.setAttribute("font-weight", "700");
+          txt.setAttribute("class", "font-hmi-mono");
+          txt.textContent = vId;
+          g.appendChild(txt);
+
+          layer.appendChild(g);
+        }
+      }
+
+      function buildScanStripButtons() {
+        const container = document.getElementById("scan-strip-buttons");
+        container.innerHTML = "";
+        SCAN_SCENARIOS.forEach((sc, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.scanIdx = String(idx);
+          btn.className = "scan-pill-btn px-2 py-1 rounded text-[11px] font-hmi-mono font-semibold border cursor-pointer transition";
+          btn.textContent = `#${String(sc.scan).padStart(2, "0")} F${sc.phaseId}`;
+          btn.title = `${getPhaseById(sc.phaseId).fullName} — ${sc.logMsg}`;
+          btn.addEventListener("click", () => setScan(idx));
+          container.appendChild(btn);
+        });
+      }
+
+      function buildPhaseOperationButtons() {
+        const container = document.getElementById("phase-operation-buttons");
+        container.innerHTML = "";
+        PHASE_DEFINITIONS.forEach((ph) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.phaseId = String(ph.phaseId);
+          btn.className = "phase-op-btn is-pending-phase px-2 py-1.5 rounded border text-left cursor-pointer flex items-center justify-between gap-1";
+          btn.innerHTML = `<span class="truncate font-bold">${ph.shortLabel}</span><span class="text-[9.5px] opacity-80 shrink-0">P${ph.phaseId}</span>`;
+          btn.title = `${ph.fullName}: ${ph.subprocess}`;
+          btn.addEventListener("click", () => jumpToPhase(ph.phaseId));
+          container.appendChild(btn);
+        });
+      }
+
+      // =========================================================================
+      // 5. RENDER FUNCTIONS
+      // =========================================================================
+      function renderTopAlarmBanner(sc) {
+        const topBar = document.getElementById("top-alarm-bar");
+        const bannerBox = document.getElementById("alarm-banner-box");
+        const badge = document.getElementById("alarm-banner-badge");
+        const tsEl = document.getElementById("alarm-banner-timestamp");
+        const textEl = document.getElementById("alarm-banner-text");
+        const critDot = document.getElementById("cnt-crit-dot");
+        const critVal = document.getElementById("cnt-crit-val");
+        const warnVal = document.getElementById("cnt-warn-val");
+        const ackVal = document.getElementById("cnt-ack-val");
+
+        tsEl.textContent = formatTimestamp();
+
+        const lslActive = state.simLslAlarm;
+        const dpActive = sc.dpTrip && !sc.dpAck;
+        const ackCount = (sc.dpAck ? 1 : 0) + (lslActive && state.ackMap["ALM-LSL-01"] ? 1 : 0);
+        const critCount = lslActive && !state.ackMap["ALM-LSL-01"] ? 1 : 0;
+        const warnCount = dpActive ? 1 : 0;
+
+        critVal.textContent = String(critCount);
+        warnVal.textContent = String(warnCount);
+        ackVal.textContent = String(ackCount);
+
+        topBar.classList.remove("alarm-active-strip", "bg-red-800", "bg-amber-900", "bg-slate-800");
+        bannerBox.classList.remove("bg-red-950/95", "border-red-500", "bg-amber-950/90", "border-amber-500", "bg-slate-900/90", "border-slate-600");
+
+        if (critCount > 0) {
+          topBar.classList.add("alarm-active-strip");
+          bannerBox.classList.add("bg-red-950/95", "border-red-400");
+          critDot.className = "w-2.5 h-2.5 rounded-full bg-red-400 animate-ping";
+          badge.className = "px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white shrink-0";
+          badge.textContent = "CRITICA";
+          textEl.textContent = "ALM-LSL-01 · BAJO NIVEL CRITICO EN TQ-CIP-01 — BLOQUEO DE BOMBEO";
+        } else if (warnCount > 0) {
+          topBar.classList.add("bg-amber-900");
+          bannerBox.classList.add("bg-amber-950/90", "border-amber-500");
+          critDot.className = "w-2.5 h-2.5 rounded-full bg-slate-500";
+          badge.className = "px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shrink-0";
+          badge.textContent = "ADVERTENCIA";
+          textEl.textContent = `ALM-DP-01 · Disparo diferencial de presion en filtro FP-CIP-01 (${sc.dpPct.toFixed(1)}%)`;
+        } else {
+          topBar.classList.add("bg-slate-800");
+          bannerBox.classList.add("bg-slate-900/90", "border-slate-600");
+          critDot.className = "w-2.5 h-2.5 rounded-full bg-slate-500";
+          badge.className = "px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-700 text-emerald-100 shrink-0";
+          badge.textContent = "NORMAL";
+          textEl.textContent = `Sin alarmas activas sin reconocer · ${getPhaseById(sc.phaseId).fullName}`;
+        }
+      }
+
+      function renderPhaseAndReadouts(sc) {
+        const ph = getPhaseById(sc.phaseId);
+        const effVol = state.simLslAlarm ? 45 : sc.vol;
+
+        document.getElementById("toolbar-scan-readout").textContent =
+          `ESCANEO #${String(sc.scan).padStart(2, "0")} / #${String(SCAN_SCENARIOS.length).padStart(2, "0")}`;
+        document.getElementById("hdr-phase-name").textContent = ph.fullName;
+
+        const permPill = document.getElementById("hdr-perm-pill");
+        permPill.textContent = sc.permOk ? "PERMISIVOS: SI" : "PERMISIVOS: NO";
+
+        const dpPill = document.getElementById("hdr-dp-pill");
+        dpPill.textContent = sc.dpTrip
+          ? `DISPARO ΔP: SI (${sc.dpPct.toFixed(1)}%)`
+          : `DISPARO ΔP: NO (${sc.dpPct.toFixed(1)}%)`;
+
+        const neutPill = document.getElementById("hdr-neut-pill");
+        neutPill.textContent = sc.neutPtar ? "NEUT PTAR: SI" : "NEUT PTAR: NO";
+        neutPill.className = sc.neutPtar
+          ? "px-2.5 py-1 rounded border font-bold bg-amber-900 text-amber-200 border-amber-500"
+          : "px-2.5 py-1 rounded border font-bold bg-slate-800 text-slate-300 border-slate-600";
+
+        // Wells
+        document.getElementById("well-vol").textContent = String(effVol);
+        document.getElementById("well-ph").textContent = sc.ph.toFixed(1);
+        document.getElementById("well-temp").textContent = sc.temp.toFixed(1);
+        document.getElementById("well-cond").textContent = String(sc.cond);
+        document.getElementById("well-vfd").textContent = String(sc.vfd);
+        document.getElementById("well-flow").textContent = sc.flow.toFixed(1);
+
+        // Subprocess & Dwell Bar
+        document.getElementById("phase-sub-title").textContent = `SUBPROCESO: ${ph.subprocess}`;
+        document.getElementById("phase-sub-desc").textContent = `· ${ph.detail}`;
+
+        const elapsedSec = (state.dwellElapsedMs / 1000).toFixed(1);
+        const totalSec = (state.phaseDurationMs / 1000).toFixed(1);
+        const pct = Math.min(100, Math.round((state.dwellElapsedMs / state.phaseDurationMs) * 100));
+
+        document.getElementById("phase-dwell-timer").textContent = `Permanencia: ${elapsedSec} s / ${totalSec} s`;
+        document.getElementById("phase-dwell-pct").textContent = `${pct}%`;
+        document.getElementById("phase-dwell-bar").style.width = `${pct}%`;
+
+        // Phase operation buttons state
+        document.querySelectorAll(".phase-op-btn").forEach((btn) => {
+          const pid = Number(btn.dataset.phaseId);
+          btn.classList.remove("is-active-phase", "is-completed-phase", "is-pending-phase");
+          if (pid === sc.phaseId) {
+            btn.classList.add("is-active-phase");
+          } else if (pid < sc.phaseId) {
+            btn.classList.add("is-completed-phase");
+          } else {
+            btn.classList.add("is-pending-phase");
+          }
+        });
+
+        // Scan strip pills
+        document.querySelectorAll(".scan-pill-btn").forEach((btn) => {
+          const idx = Number(btn.dataset.scanIdx);
+          if (idx === state.scanIndex) {
+            btn.className = "scan-pill-btn px-2 py-1 rounded text-[11px] font-hmi-mono font-bold border bg-sky-600 border-sky-300 text-white cursor-pointer transition";
+          } else if (idx < state.scanIndex) {
+            btn.className = "scan-pill-btn px-2 py-1 rounded text-[11px] font-hmi-mono font-semibold border bg-emerald-950/90 border-emerald-700 text-emerald-200 cursor-pointer transition";
+          } else {
+            btn.className = "scan-pill-btn px-2 py-1 rounded text-[11px] font-hmi-mono font-semibold border bg-slate-900 border-slate-600 text-slate-300 hover:bg-slate-700 cursor-pointer transition";
+          }
+        });
+
+        // Play/Pause button
+        const playIcon = document.getElementById("scan-play-icon");
+        const playLabel = document.getElementById("scan-play-label");
+        if (state.isPlaying) {
+          playIcon.textContent = "❚❚";
+          playLabel.textContent = "Pausar";
+        } else {
+          playIcon.textContent = "▶";
+          playLabel.textContent = "Auto Ciclo";
+        }
+      }
+
+      function setPipeStyle(elId, active, colorHex = "#0284C7", slow = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.remove("pipe-flow-active", "pipe-flow-slow");
+        if (active) {
+          el.setAttribute("stroke", colorHex);
+          el.classList.add(slow ? "pipe-flow-slow" : "pipe-flow-active");
+        } else {
+          el.setAttribute("stroke", "#64748B");
+        }
+      }
+
+      function renderMimicSvg(sc) {
+        const ph = getPhaseById(sc.phaseId);
+        const effVol = state.simLslAlarm ? 45 : sc.vol;
+        const volPct = Math.max(0, Math.min(100, (effVol / 800) * 100));
+
+        // Tank liquid height inside clip (y=216..412, h=196)
+        const maxH = 196;
+        const liqH = Math.round((volPct / 100) * maxH);
+        const liqY = 412 - liqH;
+        const liqRect = document.getElementById("svg-tq-liquid");
+        liqRect.setAttribute("y", String(liqY));
+        liqRect.setAttribute("height", String(liqH));
+
+        if (sc.ph >= 9.0) {
+          liqRect.setAttribute("fill", "url(#alkLiquidGrad)");
+        } else if (sc.ph <= 5.5) {
+          liqRect.setAttribute("fill", "url(#acidLiquidGrad)");
+        } else {
+          liqRect.setAttribute("fill", "url(#cipLiquidGrad)");
+        }
+
+        document.getElementById("svg-tq-vol").textContent = `${effVol} L (${Math.round(volPct)}%)`;
+        document.getElementById("svg-tq-ph").textContent = `pH: ${sc.ph.toFixed(2)}`;
+        document.getElementById("svg-tq-temp").textContent = `T: ${sc.temp.toFixed(1)} °C`;
+        document.getElementById("svg-tq-cond").textContent = `Cond: ${sc.cond} µS/cm`;
+
+        // LSL / LSH badges
+        const lslBadge = document.getElementById("svg-lsl-badge");
+        const lslTxt = document.getElementById("svg-lsl-txt");
+        if (state.simLslAlarm || effVol < 80) {
+          lslBadge.setAttribute("fill", "#7F1D1D");
+          lslBadge.setAttribute("stroke", "#EF4444");
+          lslTxt.setAttribute("fill", "#FCA5A5");
+          lslTxt.textContent = "LSL: ALARMA";
+        } else {
+          lslBadge.setAttribute("fill", "#1E293B");
+          lslBadge.setAttribute("stroke", "#10B981");
+          lslTxt.setAttribute("fill", "#34D399");
+          lslTxt.textContent = "LSL: OK";
+        }
+
+        const lshBadge = document.getElementById("svg-lsh-badge");
+        const lshTxt = document.getElementById("svg-lsh-txt");
+        if (effVol >= 760) {
+          lshBadge.setAttribute("fill", "#78350F");
+          lshBadge.setAttribute("stroke", "#F59E0B");
+          lshTxt.setAttribute("fill", "#FDE68A");
+          lshTxt.textContent = "LSH: ALTO";
+        } else {
+          lshBadge.setAttribute("fill", "#1E293B");
+          lshBadge.setAttribute("stroke", "#64748B");
+          lshTxt.setAttribute("fill", "#94A3B8");
+          lshTxt.textContent = "LSH: OK";
+        }
+
+        // Dosing badges & pipes
+        document.getElementById("svg-dp1-txt").textContent = sc.dp1 ? "DP1: ON" : "DP1: OFF";
+        document.getElementById("svg-dp2-txt").textContent = sc.dp2 ? "DP2: ON" : "DP2: OFF";
+        setPipeStyle("svg-pipe-dp-acid", sc.dp1, "#D97706", true);
+        setPipeStyle("svg-pipe-dp-alk", sc.dp2, "#2563EB", true);
+
+        // Pump & VFD
+        const pumpRing = document.getElementById("svg-pump-ring");
+        if (sc.pumpOn && !state.simLslAlarm) {
+          pumpRing.setAttribute("stroke", "#38BDF8");
+          pumpRing.classList.add("pipe-flow-active");
+        } else {
+          pumpRing.setAttribute("stroke", "#64748B");
+          pumpRing.classList.remove("pipe-flow-active");
+        }
+        document.getElementById("svg-vfd-badge").textContent = `VFD: ${sc.vfd}%`;
+
+        // Filter & Skid readouts
+        document.getElementById("svg-fp-dp").textContent = `ΔP ${sc.dpPct.toFixed(0)}%`;
+        document.getElementById("svg-skid-fit").textContent = `FIT-CIP-01: ${sc.flow.toFixed(1)} m³/h`;
+        document.getElementById("svg-skid-pt").textContent = `PT-OI38: ${sc.pt.toFixed(1)} bar`;
+        document.getElementById("svg-skid-cond").textContent = `COND-RET: ${sc.cond} µS/cm`;
+        document.getElementById("svg-skid-ph").textContent = `pH-RET: ${sc.ph.toFixed(2)}`;
+
+        document.getElementById("svg-oi38-mode").textContent =
+          sc.phaseId === 4 ? "MODO: CIP ETAPA 1 (4 RECIPIENTES)" :
+          sc.phaseId === 5 ? "MODO: CIP ETAPA 2 (3 RECIPIENTES)" :
+          sc.phaseId === 7 ? "MODO: ENJUAGUE CON PERMEADO" :
+          sc.phaseId === 10 ? "MODO: CICLO COMPLETADO · OI-38 LISTA" :
+          "MODO: PREPARACION / AISLAMIENTO CIP";
+
+        // Currents C1..C10
+        setPipeStyle("svg-pipe-c1", sc.c1Active, "#0284C7");
+        setPipeStyle("svg-pipe-c2", sc.c2Active, "#0284C7");
+        setPipeStyle("svg-pipe-c3", sc.c3Active, "#D97706");
+        setPipeStyle("svg-pipe-c4", sc.c4Active, "#0284C7");
+        setPipeStyle("svg-pipe-to-fp", sc.c5Active, "#0284C7");
+        setPipeStyle("svg-pipe-c5", sc.c5Active, "#0284C7");
+        setPipeStyle("svg-pipe-c6", sc.c6Active, "#D97706");
+        setPipeStyle("svg-pipe-c7", sc.c7Active, "#0284C7");
+        setPipeStyle("svg-pipe-c8", sc.c8Active, "#0EA5E9");
+        setPipeStyle("svg-pipe-c9", sc.c9Active, "#D97706", true);
+        setPipeStyle("svg-pipe-c10", sc.c10Active, "#38BDF8");
+
+        document.getElementById("svg-label-c6").textContent = sc.c6Text;
+        document.getElementById("svg-label-c7").textContent = sc.c7Text;
+        document.getElementById("svg-c9-sub").textContent = sc.c9Text;
+        document.getElementById("svg-ptar3-sub").textContent = sc.neutPtar ? "Neutralizacion PTAR: SI" : "Drenaje / Neut: NO";
+        document.getElementById("svg-ptar6-sub").textContent = sc.neutPtar ? "Neut. PTAR Activa" : "Concentrado / CIP";
+
+        // Valves
+        const valves = getEffectiveValves(sc);
+        for (const vId of VALVE_IDS) {
+          const isOpen = Boolean(valves[vId]);
+          const p1 = document.getElementById(`vpoly1-${vId}`);
+          const p2 = document.getElementById(`vpoly2-${vId}`);
+          const pill = document.getElementById(`vpill-${vId}`);
+          const txt = document.getElementById(`vtxt-${vId}`);
+
+          if (p1 && p2 && pill && txt) {
+            if (isOpen) {
+              p1.setAttribute("fill", "#10B981");
+              p2.setAttribute("fill", "#10B981");
+              pill.setAttribute("fill", "#064E3B");
+              pill.setAttribute("stroke", "#34D399");
+              txt.setAttribute("fill", "#A7F3D0");
+              txt.textContent = `${vId}:AB`;
+            } else {
+              p1.setAttribute("fill", "#64748B");
+              p2.setAttribute("fill", "#64748B");
+              pill.setAttribute("fill", "#1E293B");
+              pill.setAttribute("stroke", "#64748B");
+              txt.setAttribute("fill", "#94A3B8");
+              txt.textContent = `${vId}:CE`;
+            }
+          }
+        }
+
+        // Bottom HMI summary inside SVG
+        document.getElementById("svg-bottom-phase-summary").textContent =
+          `${ph.fullName} · ${ph.subprocess}`;
+        document.getElementById("svg-bottom-interlock-summary").textContent =
+          state.simLslAlarm
+            ? "ALARMA CRITICA LSL ACTIVA: Bombeo CIP bloqueado por bajo nivel en TQ-CIP-01."
+            : ph.interlock;
+      }
+
+      function renderRightSidebar(sc) {
+        const effVol = state.simLslAlarm ? 45 : sc.vol;
+        const volPct = Math.max(0, Math.min(100, (effVol / 800) * 100));
+        const phPct = Math.max(0, Math.min(100, (sc.ph / 14) * 100));
+        const tempPct = Math.max(0, Math.min(100, (sc.temp / 35) * 100));
+
+        document.getElementById("param-step-tag").textContent =
+          `PASO ${String(sc.scan).padStart(2, "0")}/${String(SCAN_SCENARIOS.length).padStart(2, "0")}`;
+
+        document.getElementById("txt-bar-vol").textContent = `${effVol} / 800 L (${Math.round(volPct)}%)`;
+        document.getElementById("bar-vol").style.width = `${volPct}%`;
+
+        document.getElementById("txt-bar-ph").textContent = `${sc.ph.toFixed(2)} pH`;
+        document.getElementById("bar-ph").style.width = `${phPct}%`;
+
+        document.getElementById("txt-bar-temp").textContent = `${sc.temp.toFixed(1)} °C / 35.0 °C`;
+        document.getElementById("bar-temp").style.width = `${tempPct}%`;
+
+        document.getElementById("txt-bar-vfd").textContent = `${sc.vfd}% · ${sc.flow.toFixed(1)} m³/h`;
+        document.getElementById("bar-vfd").style.width = `${sc.vfd}%`;
+
+        document.getElementById("txt-dosing-state").textContent =
+          `DP1 ${sc.dp1 ? "ON" : "OFF"} · DP2 ${sc.dp2 ? "ON" : "OFF"}`;
+        document.getElementById("txt-filter-state").textContent =
+          `ΔP ${sc.dpPct.toFixed(1)}% · ${sc.dpTrip ? "DISPARO" : "OK"}`;
+
+        // Quick valve grid
+        const quickGrid = document.getElementById("valve-quick-grid");
+        const valves = getEffectiveValves(sc);
+        quickGrid.innerHTML = VALVE_IDS.map((vId) => {
+          const isOpen = Boolean(valves[vId]);
+          const cls = isOpen
+            ? "bg-emerald-900/90 border-emerald-400 text-emerald-200"
+            : "bg-slate-800 border-slate-600 text-slate-300";
+          return `<button type="button" data-qv="${vId}" class="qv-btn px-2 py-1.5 rounded border text-center cursor-pointer transition ${cls}">
+            <div class="font-bold text-[10.5px]">${vId}</div>
+            <div class="text-[9.5px]">${isOpen ? "ABIERTA" : "CERRADA"}</div>
+          </button>`;
+        }).join("");
+
+        quickGrid.querySelectorAll(".qv-btn").forEach((b) => {
+          b.addEventListener("click", () => toggleValveManual(b.dataset.qv));
+        });
+
+        // Currents list
+        const currents = [
+          { id: "C1", name: "Permeado -> TQ-CIP-01", active: sc.c1Active },
+          { id: "C2", name: "Succion TQ-CIP-01 -> BC-CIP-01", active: sc.c2Active },
+          { id: "C3", name: "Drenaje TQ-CIP-01 -> PTAR", active: sc.c3Active },
+          { id: "C4", name: "Descarga BC-CIP-01", active: sc.c4Active },
+          { id: "C5", name: "Alimentacion CIP -> OI-38", active: sc.c5Active },
+          { id: "C6", name: "Desplazamiento / Enjuague -> PTAR", active: sc.c6Active },
+          { id: "C7", name: "Retorno CIP OI-38 -> TQ-CIP-01", active: sc.c7Active },
+          { id: "C8", name: "Permeado OI-38", active: sc.c8Active },
+          { id: "C9", name: "Inter-Etapa / Recuperacion", active: sc.c9Active },
+          { id: "C10", name: "Recirculacion TQ-CIP-01", active: sc.c10Active }
+        ];
+
+        document.getElementById("currents-list").innerHTML = currents.map((c) => {
+          const badge = c.active
+            ? `<span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-sky-700 text-sky-100">ACTIVA</span>`
+            : `<span class="px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-slate-200 text-slate-600">INACTIVA</span>`;
+          return `<div class="flex items-center justify-between px-2 py-1 rounded bg-white/80 border border-slate-300">
+            <span class="truncate"><strong class="text-slate-900">${c.id}:</strong> ${c.name}</span>
+            ${badge}
+          </div>`;
+        }).join("");
+
+        // Event log
+        document.getElementById("event-count-badge").textContent = `${state.eventLog.length} eventos`;
+        document.getElementById("event-log-list").innerHTML = state.eventLog.map((ev) => {
+          const color =
+            ev.type === "ALARMA" ? "text-red-300" :
+            ev.type === "VALVULA" ? "text-amber-300" :
+            "text-sky-200";
+          return `<div class="px-2 py-1.5 rounded bg-slate-900/90 border border-slate-700 leading-snug">
+            <div class="flex items-center justify-between text-[9.5px] text-slate-400">
+              <span>${ev.ts}</span>
+              <span class="font-bold ${color}">${ev.type}</span>
+            </div>
+            <div class="text-slate-100 mt-0.5">${ev.msg}</div>
+          </div>`;
+        }).join("");
+      }
+
+      function renderSecondaryViews(sc) {
+        // Sequence table
+        const seqBody = document.getElementById("sequence-table-body");
+        seqBody.innerHTML = SCAN_SCENARIOS.map((item, idx) => {
+          const ph = getPhaseById(item.phaseId);
+          const isCur = idx === state.scanIndex;
+          return `<tr data-srow="${idx}" class="seq-row cursor-pointer ${isCur ? "bg-sky-100 font-bold" : "hover:bg-slate-50"}">
+            <td class="py-1.5 px-2.5">#${String(item.scan).padStart(2, "0")}</td>
+            <td class="py-1.5 px-2.5">${ph.fullName}</td>
+            <td class="py-1.5 px-2.5">${ph.subprocess}</td>
+            <td class="py-1.5 px-2.5">${item.vol} L · pH ${item.ph.toFixed(1)}</td>
+            <td class="py-1.5 px-2.5">${item.vfd}% · ${item.flow.toFixed(1)} m³/h</td>
+          </tr>`;
+        }).join("");
+
+        seqBody.querySelectorAll(".seq-row").forEach((tr) => {
+          tr.addEventListener("click", () => setScan(Number(tr.dataset.srow)));
+        });
+
+        // Interlocks checklist
+        const effVol = state.simLslAlarm ? 45 : sc.vol;
+        const locks = [
+          { ok: sc.permOk, label: "Permisivos generales de secuencia CIP activos" },
+          { ok: !state.simLslAlarm && effVol >= 80 || sc.phaseId === 0 || sc.phaseId === 10, label: "Nivel minimo seguro / sin disparo critico LSL" },
+          { ok: sc.temp < 35.0, label: `Temperatura TT-CIP-01 dentro de limite (< 35.0 °C) · Actual: ${sc.temp.toFixed(1)} °C` },
+          { ok: sc.pt < 4.5, label: `Presion en membranas dentro de limite (< 4.5 bar) · Actual: ${sc.pt.toFixed(1)} bar` },
+          { ok: !sc.neutPtar || sc.phaseId === 6 || sc.phaseId === 7 || sc.phaseId === 8, label: `Neutralizacion PTAR coordinada (${sc.neutPtar ? "ACTIVA" : "INACTIVA"})` }
+        ];
+
+        document.getElementById("interlocks-checklist").innerHTML = locks.map((lk) => {
+          const dot = lk.ok ? "bg-emerald-400" : "bg-red-500";
+          const txtCls = lk.ok ? "text-emerald-200" : "text-red-300";
+          return `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded bg-slate-900/90 border border-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${dot}"></span>
+            <span class="${txtCls}">${lk.label}</span>
+          </div>`;
+        }).join("");
+
+        // Alarms table
+        const alarmRows = [
+          {
+            id: "ALM-DP-01",
+            sev: "ADVERTENCIA",
+            active: sc.dpTrip,
+            ack: sc.dpAck,
+            desc: `Presion diferencial alta en filtro FP-CIP-01 (${sc.dpPct.toFixed(1)}%)`,
+            diag: sc.dpNote
+          },
+          {
+            id: "ALM-LSL-01",
+            sev: "CRITICA",
+            active: state.simLslAlarm,
+            ack: state.ackMap["ALM-LSL-01"],
+            desc: "Interruptor de bajo nivel LSL en TQ-CIP-01 (< 80 L)",
+            diag: state.simLslAlarm ? "Bloqueo de bomba BC-CIP-01 activo por bajo nivel" : "Nivel normal o en rango seguro"
+          }
+        ];
+
+        document.getElementById("alarms-table-body").innerHTML = alarmRows.map((a) => {
+          const statusLabel = !a.active ? "NORMAL" : (a.ack ? "ACTIVA / RECONOCIDA" : "ACTIVA SIN ACK");
+          const badgeCls = !a.active
+            ? "bg-emerald-100 text-emerald-800"
+            : (a.ack ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800 font-bold");
+          return `<tr>
+            <td class="py-2 px-3 font-bold">${a.id}</td>
+            <td class="py-2 px-3">${a.sev}</td>
+            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded text-[11px] ${badgeCls}">${statusLabel}</span></td>
+            <td class="py-2 px-3">${a.desc}</td>
+            <td class="py-2 px-3">${a.diag}</td>
+            <td class="py-2 px-3">
+              <button type="button" data-ackid="${a.id}" class="ack-row-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-white text-[11px] cursor-pointer">
+                ACK
+              </button>
+            </td>
+          </tr>`;
+        }).join("");
+
+        document.querySelectorAll(".ack-row-btn").forEach((btn) => {
+          btn.addEventListener("click", () => acknowledgeAlarms(btn.dataset.ackid));
+        });
+
+        // Cycle report
+        document.getElementById("report-scan-progress").textContent =
+          `${state.scanIndex + 1} / ${SCAN_SCENARIOS.length}`;
+        document.getElementById("report-current-phase").textContent = getPhaseById(sc.phaseId).fullName;
+
+        document.getElementById("report-table-body").innerHTML = SCAN_SCENARIOS.map((item) => {
+          const ph = getPhaseById(item.phaseId);
+          return `<tr>
+            <td class="py-1.5 px-2.5 font-bold">#${String(item.scan).padStart(2, "0")}</td>
+            <td class="py-1.5 px-2.5">${ph.fullName}</td>
+            <td class="py-1.5 px-2.5">${item.vol} L</td>
+            <td class="py-1.5 px-2.5">${item.ph.toFixed(1)}</td>
+            <td class="py-1.5 px-2.5">${item.temp.toFixed(1)} °C</td>
+            <td class="py-1.5 px-2.5">${item.cond} µS/cm</td>
+            <td class="py-1.5 px-2.5">${item.vfd}%</td>
+            <td class="py-1.5 px-2.5">${item.flow.toFixed(1)} m³/h</td>
+            <td class="py-1.5 px-2.5">${item.dpNote}</td>
+          </tr>`;
+        }).join("");
+      }
+
+      function renderViewTabs() {
+        document.querySelectorAll(".hmi-view-btn").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.dataset.view === state.activeView);
+        });
+        document.querySelectorAll(".hmi-view-panel").forEach((sec) => {
+          const viewName = sec.id.replace("view-", "");
+          sec.classList.toggle("hidden", viewName !== state.activeView);
+        });
+      }
+
+      function renderAll() {
+        const sc = getCurrentScenario();
+        renderViewTabs();
+        renderTopAlarmBanner(sc);
+        renderPhaseAndReadouts(sc);
+        renderMimicSvg(sc);
+        renderRightSidebar(sc);
+        renderSecondaryViews(sc);
+      }
+
+      // =========================================================================
+      // 6. ACTIONS & AUTO-CYCLE LOOP
+      // =========================================================================
+      function acknowledgeAlarms(specificId = null) {
+        const sc = getCurrentScenario();
+        if (!specificId || specificId === "ALM-DP-01") {
+          sc.dpAck = true;
+        }
+        if (!specificId || specificId === "ALM-LSL-01") {
+          state.ackMap["ALM-LSL-01"] = true;
+        }
+        pushEvent("ALARMA", `Reconocimiento (ACK) registrado${specificId ? " para " + specificId : " en banner principal"}.`);
+        renderAll();
+      }
+
+      function exportCycleJson() {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          hmi: "TC-CIP-01 (PanelView Plus 7)",
+          plant: "Pepsi-Cola · Planta Caucagua · Unidad OI-38",
+          currentScanIndex: state.scanIndex,
+          currentScenario: getCurrentScenario(),
+          phaseDurationMs: state.phaseDurationMs,
+          eventLog: state.eventLog
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `TC-CIP-01_OI38_Ciclo_Escaneo_${String(state.scanIndex + 1).padStart(2, "0")}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        pushEvent("INFO", "Reporte JSON del ciclo exportado correctamente.");
+        renderAll();
+      }
+
+      function resetAll() {
+        state.isPlaying = false;
+        state.scanIndex = 0;
+        state.dwellElapsedMs = 0;
+        state.manualValveOverrides = {};
+        state.simLslAlarm = false;
+        state.ackMap = { "ALM-DP-01": false, "ALM-LSL-01": false };
+        SCAN_SCENARIOS[0].dpAck = false;
+        state.eventLog = [
+          {
+            ts: formatTimestamp(),
+            type: "INFO",
+            msg: "Sistema reiniciado a Escaneo #01 · Fase 0 Reposo / Listo."
+          }
+        ];
+        renderAll();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll(".hmi-view-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.activeView = btn.dataset.view;
+            renderAll();
+          });
+        });
+
+        document.getElementById("btn-scan-prev").addEventListener("click", () => {
+          setScan(state.scanIndex - 1);
+        });
+
+        document.getElementById("btn-scan-next").addEventListener("click", () => {
+          setScan(state.scanIndex + 1);
+        });
+
+        document.getElementById("btn-scan-play").addEventListener("click", () => {
+          state.isPlaying = !state.isPlaying;
+          lastTickTime = performance.now();
+          pushEvent("FASE", state.isPlaying ? `Auto Ciclo iniciado (${(state.phaseDurationMs / 1000).toFixed(1)} s/fase).` : "Auto Ciclo pausado por operador.");
+          renderAll();
+        });
+
+        document.getElementById("sel-phase-duration").addEventListener("change", (e) => {
+          const val = Number(e.target.value);
+          if (val >= 1000) {
+            state.phaseDurationMs = val;
+            if (state.dwellElapsedMs > state.phaseDurationMs) {
+              state.dwellElapsedMs = 0;
+            }
+            pushEvent("INFO", `Duracion de permanencia por fase ajustada a ${(val / 1000).toFixed(1)} s.`);
+            renderAll();
+          }
+        });
+
+        document.getElementById("btn-banner-ack").addEventListener("click", () => acknowledgeAlarms());
+        document.getElementById("btn-export-json").addEventListener("click", exportCycleJson);
+        document.getElementById("btn-report-export").addEventListener("click", exportCycleJson);
+        document.getElementById("btn-reset-hmi").addEventListener("click", resetAll);
+
+        document.getElementById("btn-sim-lsl").addEventListener("click", () => {
+          state.simLslAlarm = true;
+          state.ackMap["ALM-LSL-01"] = false;
+          pushEvent("ALARMA", "Simulacion activada: Alarma critica LSL (bajo nivel en TQ-CIP-01).");
+          renderAll();
+        });
+
+        document.getElementById("btn-clear-sim-alarms").addEventListener("click", () => {
+          state.simLslAlarm = false;
+          pushEvent("INFO", "Simulacion de alarma critica LSL restablecida.");
+          renderAll();
+        });
+      }
+
+      function tickLoop(now) {
+        const dt = now - lastTickTime;
+        lastTickTime = now;
+
+        if (state.isPlaying) {
+          state.dwellElapsedMs += dt;
+          if (state.dwellElapsedMs >= state.phaseDurationMs) {
+            const nextIdx = (state.scanIndex + 1) % SCAN_SCENARIOS.length;
+            setScan(nextIdx);
+          } else {
+            const sc = getCurrentScenario();
+            renderPhaseAndReadouts(sc);
+            renderTopAlarmBanner(sc);
+          }
+        }
+
+        requestAnimationFrame(tickLoop);
+      }
+
+      // Initialize
+      buildSvgValves();
+      buildScanStripButtons();
+      buildPhaseOperationButtons();
+      bindEvents();
+      renderAll();
+      requestAnimationFrame(tickLoop);
+    })();
+  </script>
+</body>
+</html>
